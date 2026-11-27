@@ -6,7 +6,7 @@ VERSION=${1:-}; ACTION=${2:-install}
 [[ $EUID == 0 && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ && ( $ACTION == install || $ACTION == upgrade ) ]] || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade]'; exit 1; }
 for cmd in curl python3 sha256sum unzip; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done
 NAME=networld-vpn-$VERSION.zip
-BASE=https://github.com/networld/networld-vpn/releases/download/v$VERSION
+BASE=https://github.com/networldcu/networld-vpn/releases/download/v$VERSION
 TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
 cd "$TMP"
 for f in "$NAME" "$NAME.sha256"; do curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 15 --max-time 300 "$BASE/$f" -o "$f"; done

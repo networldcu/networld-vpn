@@ -8,10 +8,10 @@ if [[ -f release-images.json ]]; then
 import json,re,pathlib,sys
 v=pathlib.Path('VERSION').read_text().strip()
 m=json.loads(pathlib.Path('release-images.json').read_text())
-if m.get('version')!=v or m.get('repository')!='networld/networld-vpn': sys.exit('Release manifest mismatch')
+if m.get('version')!=v or m.get('repository')!='networldcu/networld-vpn': sys.exit('Release manifest mismatch')
 for svc in ('agent','panel'):
     ref=m['images'][svc]
-    if not re.fullmatch(r'ghcr\.io/networld/networld-vpn-'+svc+r'@sha256:[0-9a-f]{64}',ref): sys.exit('Invalid image reference')
+    if not re.fullmatch(r'ghcr\.io/networldcu/networld-vpn-'+svc+r'@sha256:[0-9a-f]{64}',ref): sys.exit('Invalid image reference')
     print(ref)
 PY
 )

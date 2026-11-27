@@ -16,7 +16,7 @@ sudo bash install.sh
 
 Read [installation and maintenance (ES)](docs/INSTALACION.md), [English quickstart](docs/ENGLISH.md), [architecture](docs/ARQUITECTURA.md), [release notes](CHANGELOG.md), [security](SECURITY.md) and [test plan](docs/PRUEBAS.md).
 
-Official repository planned: `https://github.com/networld/networld-vpn`. It has not been published or verified. `bootstrap.sh` requires a published tag and matching release assets. No hosted dependency on NETWORLD; the link in the footer is attribution only. Build uses public base images and package repositories. No CDN in the panel.
+Official repository planned: `https://github.com/networldcu/networld-vpn`. It has not been published or verified. `bootstrap.sh` requires a published tag and matching release assets. No hosted dependency on NETWORLD; the link in the footer is attribution only. Build uses public base images and package repositories. No CDN in the panel.
 
 ## Features in this beta
 

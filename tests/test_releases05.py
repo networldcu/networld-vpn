@@ -24,7 +24,7 @@ def test_update_page_auth_csrf_and_result(client):
     t=login(client); assert client.get('/updates').status_code==200
     assert client.post('/updates',data={'csrf':'bad','channel':'beta'}).status_code==403
     assert client.post('/updates',data={'csrf':t,'channel':'invalid'}).status_code==400
-    with patch.object(releases,'check',return_value={'version':'0.5.0-beta.2','url':'https://github.com/networld/networld-vpn/releases/tag/v0.5.0-beta.2','beta':True}) as check:
+    with patch.object(releases,'check',return_value={'version':'0.5.0-beta.2','url':'https://github.com/networldcu/networld-vpn/releases/tag/v0.5.0-beta.2','beta':True}) as check:
         r=client.post('/updates',data={'csrf':t,'channel':'beta'}); assert '0.5.0-beta.2 upgrade' in r.text; check.assert_called_once_with(app.VERSION,'beta')
     with patch.object(releases,'check',side_effect=OSError):
         assert 'No se pudo consultar GitHub' in client.post('/updates',data={'csrf':t,'channel':'stable'}).text

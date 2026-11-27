@@ -1,6 +1,6 @@
 """Public release discovery. No credentials, installation, or host command execution."""
 import json,re,urllib.request
-REPO='networld/networld-vpn'
+REPO='networldcu/networld-vpn'
 API='https://api.github.com/repos/'+REPO+'/releases?per_page=100'
 
 def version_key(value):

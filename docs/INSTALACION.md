@@ -84,7 +84,7 @@ El comando conserva volúmenes. Para retirar la instalación de forma reversible
 
 ## 8. GitHub
 
-Una vez creado y publicado `networld/networld-vpn`, el flujo `.github/workflows/release.yml` empaqueta el código de la etiqueta exacta y publica el ZIP y el SHA-256. El script `bootstrap.sh` los descarga y verifica consistencia; el hash proviene del mismo repositorio, no constituye una firma independiente. Revisar la procedencia antes de instalar. La URL no funciona hasta que la etiqueta y sus archivos existan. No ejecutar scripts remotos directamente sin revisarlos. El flujo genera imágenes GHCR y un borrador del release; el ZIP de fuentes compila localmente. El ZIP publicado usa imágenes por digest. Ver [GITHUB.md](GITHUB.md).
+Una vez creado y publicado `networldcu/networld-vpn`, el flujo `.github/workflows/release.yml` empaqueta el código de la etiqueta exacta y publica el ZIP y el SHA-256. El script `bootstrap.sh` los descarga y verifica consistencia; el hash proviene del mismo repositorio, no constituye una firma independiente. Revisar la procedencia antes de instalar. La URL no funciona hasta que la etiqueta y sus archivos existan. No ejecutar scripts remotos directamente sin revisarlos. El flujo genera imágenes GHCR y un borrador del release; el ZIP de fuentes compila localmente. El ZIP publicado usa imágenes por digest. Ver [GITHUB.md](GITHUB.md).
 
 Cuotas y limitaciones / Quota limitations: [CUOTAS.md](CUOTAS.md).
 

@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.repository == 'networld/networld-vpn'
+    if: github.repository == 'networldcu/networld-vpn'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -41,8 +41,8 @@ jobs:
           context: ./agent
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/networld/networld-vpn-agent:${{ github.ref_name }}
-          labels: org.opencontainers.image.source=https://github.com/networld/networld-vpn
+          tags: ghcr.io/networldcu/networld-vpn-agent:${{ github.ref_name }}
+          labels: org.opencontainers.image.source=https://github.com/networldcu/networld-vpn
           cache-from: type=gha,scope=agent
           cache-to: type=gha,mode=max,scope=agent
       - uses: docker/build-push-action@v6
@@ -51,8 +51,8 @@ jobs:
           context: ./panel
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/networld/networld-vpn-panel:${{ github.ref_name }}
-          labels: org.opencontainers.image.source=https://github.com/networld/networld-vpn
+          tags: ghcr.io/networldcu/networld-vpn-panel:${{ github.ref_name }}
+          labels: org.opencontainers.image.source=https://github.com/networldcu/networld-vpn
           cache-from: type=gha,scope=panel
           cache-to: type=gha,mode=max,scope=panel
       - name: Package immutable image references
@@ -73,8 +73,8 @@ jobs:
           for svc in ('agent','panel'):
               digest=os.environ[svc.upper()+'_DIGEST']
               assert re.fullmatch(r'sha256:[a-f0-9]{64}',digest)
-              images[svc]='ghcr.io/networld/networld-vpn-'+svc+'@'+digest
-          pathlib.Path(sys.argv[1]).write_text(json.dumps({'repository':'networld/networld-vpn','version':v,'images':images},indent=2)+'\n')
+              images[svc]='ghcr.io/networldcu/networld-vpn-'+svc+'@'+digest
+          pathlib.Path(sys.argv[1]).write_text(json.dumps({'repository':'networldcu/networld-vpn','version':v,'images':images},indent=2)+'\n')
           PY
           (cd "$work" && zip -qr "$GITHUB_WORKSPACE/$name.zip" "$name")
           sha256sum "$name.zip" > "$name.zip.sha256"

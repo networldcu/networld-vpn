@@ -18,8 +18,8 @@ def test_source_build(tmp_path):
 
 def test_digest_release_no_build(tmp_path):
     env=setup(tmp_path); env['NWV_RELEASE_REQUIRED']='1'
-    refs={s:'ghcr.io/networld/networld-vpn-'+s+'@sha256:'+('a' if s=='agent' else 'b')*64 for s in ('agent','panel')}
-    (tmp_path/'release-images.json').write_text(json.dumps({'version':'0.5.0-beta.1','repository':'networld/networld-vpn','images':refs}))
+    refs={s:'ghcr.io/networldcu/networld-vpn-'+s+'@sha256:'+('a' if s=='agent' else 'b')*64 for s in ('agent','panel')}
+    (tmp_path/'release-images.json').write_text(json.dumps({'version':'0.5.0-beta.1','repository':'networldcu/networld-vpn','images':refs}))
     assert run(tmp_path,env).returncode==0
     assert (tmp_path/'log').read_text()=='pull '+refs['agent']+'\npull '+refs['panel']+'\n'
     assert 'NWV_PANEL_IMAGE='+refs['panel'] in (tmp_path/'.env').read_text()

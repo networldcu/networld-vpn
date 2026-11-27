@@ -35,7 +35,7 @@ Solo después de publicar el release y hacer públicas las dos imágenes, siguie
 
 ```bash
 cd /root
-curl -fL --proto '=https' --proto-redir '=https' https://github.com/networld/networld-vpn/releases/download/v0.5.0-beta.1/networld-vpn-0.5.0-beta.1.bootstrap.sh -o nwv-bootstrap-05.sh
+curl -fL --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.5.0-beta.1/networld-vpn-0.5.0-beta.1.bootstrap.sh -o nwv-bootstrap-05.sh
 less nwv-bootstrap-05.sh
 bash nwv-bootstrap-05.sh 0.5.0-beta.1 upgrade
 ```
@@ -59,7 +59,7 @@ grep -E '^NWV_(AGENT|PANEL)_IMAGE=' .env
 docker compose images
 ```
 
-Deben aparecer referencias `ghcr.io/networld/...@sha256:...`. Si se usó el ZIP local no se esperan esas variables. Seleccionar Beta + estable o Solo estable, pulsar Buscar actualizaciones. Si el release todavía no es público, la consulta puede fallar; no equivale a estar actualizado. Las versiones más nuevas no implican compatibilidad de migración. La consulta se limita a los 100 releases más recientes; no descarga ni ejecuta imágenes desde web. Validar 2FA, estadísticas, cuotas y respaldos. La conectividad externa UDP sigue pendiente en el laboratorio.
+Deben aparecer referencias `ghcr.io/networldcu/...@sha256:...`. Si se usó el ZIP local no se esperan esas variables. Seleccionar Beta + estable o Solo estable, pulsar Buscar actualizaciones. Si el release todavía no es público, la consulta puede fallar; no equivale a estar actualizado. Las versiones más nuevas no implican compatibilidad de migración. La consulta se limita a los 100 releases más recientes; no descarga ni ejecuta imágenes desde web. Validar 2FA, estadísticas, cuotas y respaldos. La conectividad externa UDP sigue pendiente en el laboratorio.
 
 ## 5. Rollback a 0.4.0-beta.1
 

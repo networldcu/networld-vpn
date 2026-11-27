@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block body %}
 <h1>{{ t('Actualizaciones','Updates') }}</h1>
 <section class="card"><h2>{{ t('Versión instalada','Installed version') }}: {{ version }}</h2>
-<p>{{ t('Repositorio oficial','Official repository') }}: <a href="https://github.com/networld/networld-vpn">networld/networld-vpn</a></p>
+<p>{{ t('Repositorio oficial','Official repository') }}: <a href="https://github.com/networldcu/networld-vpn">networldcu/networld-vpn</a></p>
 <form method="post" action="/updates"><input type="hidden" name="csrf" value="{{ csrf }}"><label>{{ t('Canal','Channel') }}<select name="channel"><option value="beta" {% if channel=='beta' %}selected{% endif %}>Beta + {{ t('estable','stable') }}</option><option value="stable" {% if channel=='stable' %}selected{% endif %}>{{ t('Solo estable','Stable only') }}</option></select></label><button>{{ t('Buscar actualizaciones','Check for updates') }}</button></form>
 <p>{{ t('La consulta manual contacta la API pública de GitHub; no envía datos de peers ni credenciales.','Manual checks contact the public GitHub API; no peer data or credentials are sent.') }}</p>
 {% if error %}<p role="alert">{{ t('No se pudo consultar GitHub. Comprueba conectividad, publicación del repositorio o límites de API.','GitHub check failed. Verify connectivity, repository publication or API limits.') }}</p>
