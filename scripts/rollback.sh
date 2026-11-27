@@ -9,7 +9,7 @@ flock -n 8 || { echo "Maintenance already running"; exit 1; }
 B=$(realpath -- "${1:?backup directory required}")
 D=/opt/networld-vpn
 [[ -f $B/complete && -f $B/code/.env && -f $B/code/VERSION && -f $B/stamp && -f $B/panel-data.tar.gz && -f $B/agent-data.tar.gz ]] || { echo 'Incomplete upgrade backup'; exit 1; }
-[[ $(cat "$B/code/VERSION") == 0.5.0-beta.1 ]] || exit 1
+[[ $(cat "$B/code/VERSION") == 0.6.0-beta.1 ]] || exit 1
 S=$(cat "$B/stamp"); [[ $S =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || exit 1
 for svc in agent panel; do docker image inspect "networld-vpn-$svc:rollback-$S" >/dev/null; done
 for vol in panel-data agent-data; do tar -tzf "$B/$vol.tar.gz" >/dev/null; done

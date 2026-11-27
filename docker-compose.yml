@@ -40,7 +40,8 @@ services:
       VPN_DNS: ${VPN_DNS:-1.1.1.1}
       DEFAULT_LANG: ${DEFAULT_LANG:-es}
       NWV_HOST_ZONE: ${NWV_HOST_ZONE:-UTC}
-      TLS_PROXY: ${COMPOSE_PROFILES:-external}
+      TLS_PROXY: ${NWV_TLS_MODE:-${COMPOSE_PROFILES:-external}}
+      PANEL_HTTPS_PORT: ${PANEL_HTTPS_PORT:-443}
     volumes:
       - panel-data:/data
       - agent-socket:/run/nwv:ro
@@ -60,6 +61,7 @@ services:
     profiles: [caddy]
     environment:
       PANEL_DOMAIN: ${PANEL_DOMAIN:?required}
+      PANEL_ALLOWED_CIDRS: ${PANEL_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
     ports: ['80:80/tcp', '443:443/tcp']
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

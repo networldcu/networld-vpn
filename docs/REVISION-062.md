@@ -1,0 +1,5 @@
+# Revisión incremental 0.6.0-beta.2
+
+42 pruebas Python superadas (35 anteriores + 7 nuevas), sintaxis Bash y carga YAML con etiqueta Compose !override reconocida. El nuevo CI comprobará configuración efectiva de Compose y validará Caddy en Docker. No existe motor Docker disponible en el entorno de generación; no se verificó esa ejecución ni se desplegó el release. Tampoco se verificó el acceso real de clientes a la CA local, el funcionamiento de RouterOS, ni la nueva ruta de migración/rollback en Docker. La beta anterior se mantiene como referencia; esta entrega es código fuente sin manifiesto GHCR. No se ha realizado push ni tag.
+
+Decisiones: puerto alternativo 8443 por defecto, CA local Caddy en vez de certificado hoja autofirmado, Compose >=2.24.4 para !override, APT estricto (solo paquete Compose), no abrir el firewall ni tocar otros stacks. La lista IP de Caddy es opcional y depende de IP efectiva observada. DNS-01 automatizado, proxy en otro contenedor sin adaptación de red, cuotas estrictas, auditoría integral y cambios de modalidad en caliente quedan pendientes.

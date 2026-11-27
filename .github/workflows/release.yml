@@ -28,6 +28,8 @@ jobs:
           pip install -r panel/requirements.txt pytest httpx
           python -m pytest -q tests
           find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - name: Validate Compose and Caddy modes
+        run: bash tests/compose-check.sh
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -79,7 +81,20 @@ jobs:
           (cd "$work" && zip -qr "$GITHUB_WORKSPACE/$name.zip" "$name")
           sha256sum "$name.zip" > "$name.zip.sha256"
           cp bootstrap.sh "$name.bootstrap.sh"
-      - name: Create draft release for manual validation
+      - name: Verify package and public image access
+        env:
+          AGENT_DIGEST: ${{ steps.agent.outputs.digest }}
+          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
+        run: |
+          set -eu
+          name=networld-vpn-$(cat VERSION)
+          sha256sum -c "$name.zip.sha256"
+          unzip -tq "$name.zip"
+          # Isolated Docker config: do not rely on workflow registry credentials.
+          cfg=$(mktemp -d)
+          docker --config "$cfg" pull "ghcr.io/networldcu/networld-vpn-agent@$AGENT_DIGEST" >/dev/null
+          docker --config "$cfg" pull "ghcr.io/networldcu/networld-vpn-panel@$PANEL_DIGEST" >/dev/null
+      - name: Publish release automatically
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -88,4 +103,4 @@ jobs:
           name=networld-vpn-$version
           args=()
           if [[ $version == *-beta.* ]]; then args+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" --verify-tag --draft "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file CHANGELOG.md

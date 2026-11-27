@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upgrade from 0.5.0-beta.1, preserving named volumes and .env.
+# Upgrade from 0.6.0-beta.1, preserving named volumes and .env.
 set -Eeuo pipefail
 umask 077
 [[ $EUID == 0 ]] || exit 1
@@ -8,7 +8,7 @@ flock -n 8 || { echo "Maintenance already running"; exit 1; }
 SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEST=/opt/networld-vpn
 [[ $EUID == 0 && $SRC != "$DEST" && -f $DEST/.env && -f $SRC/VERSION ]] || { echo 'Run as root from extracted kit, with existing installation'; exit 1; }
-[[ $(cat "$DEST/VERSION") == 0.5.0-beta.1 && $(cat "$SRC/VERSION") == 0.6.0-beta.1 ]] || { echo 'Unsupported upgrade path'; exit 1; }
+[[ $(cat "$DEST/VERSION") == 0.6.0-beta.1 && $(cat "$SRC/VERSION") == 0.6.0-beta.2 ]] || { echo 'Unsupported upgrade path'; exit 1; }
 [[ ! -e $SRC/.env ]] || { echo 'Kit must not contain .env'; exit 1; }
 cd "$DEST"
 [[ $(docker compose ps --status running -q agent | wc -l) == 1 && $(docker compose ps --status running -q panel | wc -l) == 1 ]] || { echo 'Agent and panel must be running'; exit 1; }
@@ -28,6 +28,7 @@ printf '%s\n' "$STAMP" > "$BACKUP/stamp"
 docker pull alpine:3.22
 cp -a "$SRC"/. "$STAGE"/
 cp -p .env "$STAGE/.env"
+for dir in tls-private tls-trust; do if [[ -d $DEST/$dir ]]; then cp -a "$DEST/$dir" "$STAGE/"; fi; done
 sed -i '/^NWV_HOST_ZONE=/d' "$STAGE/.env"
 printf 'NWV_HOST_ZONE=%s\n' "$(bash "$STAGE/scripts/host-zone.sh")" >> "$STAGE/.env"
 install -d -m 0750 -o root -g 10001 /var/lib/networld-vpn/exports

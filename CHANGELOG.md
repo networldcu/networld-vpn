@@ -1,3 +1,10 @@
+# 0.6.0-beta.2
+
+- Shared Docker preflight for published ports, host routes and Docker networks; conservative Compose-only installation on existing Docker.
+- Alternate HTTPS port with Caddy local CA or administrator-provided PEM, optional admin IP/CIDR restriction, CA export and certificate monitoring.
+- Automatic release publication after tests, Compose/Caddy checks, multi-platform build and asset verification. Beta tags remain pre-releases.
+- Upgrade from 0.6.0-beta.1 preserving configuration and existing TLS mode. 42 Python tests passed locally; real Docker, TLS and rollback tests pending.
+
 # 0.6.0-beta.1
 
 - Oracle Mobile Authenticator como opción recomendada, guía bilingüe de TOTP y parámetros manuales.

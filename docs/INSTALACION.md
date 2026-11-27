@@ -2,20 +2,20 @@
 
 ## 1. Requisitos y preparación
 
-VM Ubuntu Server 24.04 LTS o 26.04 LTS, 64 bits, kernel con WireGuard, Docker Engine con Compose v2, acceso administrativo, conectividad con registros y repositorios de paquetes. Recomendación de laboratorio: 2 vCPU, 2 GB RAM, 10 GB libres (estimación, no benchmark). No se ha probado LXC, rootless, Docker Desktop ni hosting compartido. Usar una VM desechable inicialmente. Debe existir una red IPv4 RFC1918 /20–/29 sin conflictos con LAN, redes Docker o redes de los clientes. El servidor recibe la primera IP utilizable. No modificar red/puerto a posteriori sin migración. Preparar DNS A del dominio administrativo y endpoint VPN; si hay AAAA sin servicio IPv6, retirarlo del dominio de laboratorio o corregirlo. Caddy necesita TCP 80/443 accesibles para ACME, y WireGuard el puerto UDP elegido. En un servidor detrás de NAT, el administrador debe gestionar el encaminamiento de red y cortafuegos. Revisar firewall Docker, host, proveedor y router; Docker puede publicar puertos al margen de reglas UFW. No deshabilitar el cortafuegos.
+VM Ubuntu Server 24.04 LTS o 26.04 LTS, 64 bits, kernel con WireGuard, Docker Engine con Compose v2, acceso administrativo, conectividad con registros y repositorios de paquetes. Recomendación de laboratorio: 2 vCPU, 2 GB RAM, 10 GB libres (estimación, no benchmark). No se ha probado LXC, rootless, Docker Desktop ni hosting compartido. Usar una VM desechable inicialmente. Debe existir una red IPv4 RFC1918 /20–/29 sin conflictos con LAN, redes Docker o redes de los clientes. El servidor recibe la primera IP utilizable. No modificar red/puerto a posteriori sin migración. Preparar DNS A del dominio administrativo y endpoint VPN; si hay AAAA sin servicio IPv6, retirarlo del dominio de laboratorio o corregirlo. Caddy en modo ACME público necesita TCP 80/443 accesibles, y WireGuard el puerto UDP elegido. En un servidor detrás de NAT, el administrador debe gestionar el encaminamiento de red y cortafuegos. Revisar firewall Docker, host, proveedor y router; Docker puede publicar puertos al margen de reglas UFW. No deshabilitar el cortafuegos.
 
-Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version`. Si falta, el instalador ofrece instalar desde el repositorio oficial de Docker (revisar previamente https://docs.docker.com/engine/install/ubuntu/); no desinstala paquetes conflictivos. Si los hay, resolver manualmente antes. El instalador solicita aprobación antes de tocar APT. No ejecutar en un host con Docker rootless.
+Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version`. Si falta solo Compose, el instalador ofrece instalar únicamente el complemento compatible con el motor existente tras simular APT; si falta el motor, ofrece instalar desde el repositorio oficial de Docker (revisar previamente https://docs.docker.com/engine/install/ubuntu/); no desinstala paquetes conflictivos. Si los hay, resolver manualmente antes. El instalador solicita aprobación antes de tocar APT. No ejecutar en un host con Docker rootless.
 
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.6.0-beta.1.zip
-cd networld-vpn-0.6.0-beta.1
+unzip networld-vpn-0.6.0-beta.2.zip
+cd networld-vpn-0.6.0-beta.2
 less install.sh
 sudo bash install.sh
 ```
 
-Introducir el dominio y endpoint propios, puerto UDP, red privada, DNS IPv4 y el idioma. Elegir `caddy` si los puertos 80/443 están libres, o `external` si ya existe un proxy HTTPS en el mismo host. Para `external` apuntar el proxy a `http://127.0.0.1:18080` (o el puerto elegido), conservando el encabezado Host con el dominio exacto. Ejemplo Nginx dentro de un virtualhost HTTPS ya configurado por el administrador:
+Introducir el dominio y endpoint propios, puerto UDP, red privada, DNS IPv4 y el idioma. Elegir `caddy` si los puertos 80/443 están libres, `local` para CA local con puerto alternativo, `custom` para certificado PEM propio o `external` si ya existe un proxy HTTPS en el mismo host. Consultar [HTTPS.md](HTTPS.md). Para `external` apuntar el proxy a `http://127.0.0.1:18080` (o el puerto elegido), conservando el encabezado Host con el dominio exacto. Ejemplo Nginx dentro de un virtualhost HTTPS ya configurado por el administrador:
 
 ```nginx
 location / {
@@ -37,7 +37,7 @@ sudo docker compose logs --tail=80 agent panel
 sudo docker compose logs --tail=80 caddy
 ```
 
-Visitar https://DOMINIO y verificar certificado y login. Crear dos peers de prueba, verificar que la IP es única y que las acciones de suspensión, reactivación, edición y eliminación se reflejan en WireGuard. Los cambios de rutas/DNS/MTU y claves requieren volver a importar la configuración en el cliente. Ver plan de pruebas. No usar configuraciones de prueba en redes que no administras o donde no tienes autorización. El panel muestra actividad según handshake reciente y bytes acumulados e históricos de WireGuard registrados por el agente (UTC, aproximados por muestreo). IPv6 no se tuneliza, ni se promete protección frente a fugas DNS/IPv6. El tráfico hacia redes privadas requiere rutas y permisos existentes; el agente realiza NAT. AllowedIPs del cliente no es una ACL, ver arquitectura.
+Visitar https://DOMINIO (añadir el puerto si no es 443) y verificar certificado y login. Crear dos peers de prueba, verificar que la IP es única y que las acciones de suspensión, reactivación, edición y eliminación se reflejan en WireGuard. Los cambios de rutas/DNS/MTU y claves requieren volver a importar la configuración en el cliente. Ver plan de pruebas. No usar configuraciones de prueba en redes que no administras o donde no tienes autorización. El panel muestra actividad según handshake reciente y bytes acumulados e históricos de WireGuard registrados por el agente (UTC, aproximados por muestreo). IPv6 no se tuneliza, ni se promete protección frente a fugas DNS/IPv6. El tráfico hacia redes privadas requiere rutas y permisos existentes; el agente realiza NAT. AllowedIPs del cliente no es una ACL, ver arquitectura.
 
 ## 4. Operaciones y contraseña
 
@@ -53,7 +53,7 @@ Los comandos de detener/iniciar son ejemplos separados; detener el stack interru
 
 ## 5. Respaldo y restauración
 
-Respaldo frío: interrumpe túneles. El archivo contiene claves de servidor, clave de cifrado de peers y datos privados; almacenar fuera del host en almacenamiento cifrado. No publicar ni enviar por correo. La copia no incluye certificados ACME (Caddy puede volver a emitirlos), ni reglas externas ni código fuente: conservar también el ZIP exacto y su hash.
+Respaldo frío: interrumpe túneles. El archivo contiene claves de servidor, clave de cifrado de peers y datos privados; almacenar fuera del host en almacenamiento cifrado. No publicar ni enviar por correo. La copia no incluye los volúmenes Caddy, certificados propios ni la CA local (conservar snapshot cifrado de ambos volúmenes Caddy y del directorio tls-private si corresponde), ni reglas externas ni código fuente: conservar también el ZIP exacto y su hash.
 
 ```sh
 cd /opt/networld-vpn
@@ -71,7 +71,7 @@ sudo bash scripts/verify.sh
 
 ## 6. Actualización y rollback
 
-Para actualizar desde 0.5.0-beta.1, seguir exclusivamente [ACTUALIZACION.md](ACTUALIZACION.md). Incluye respaldo, migración y rollback. No usar `docker compose down -v` ni ejecutar el instalador inicial sobre una instalación existente. Para otras versiones no hay migración soportada todavía.
+Para actualizar desde 0.6.0-beta.1, seguir exclusivamente [ACTUALIZACION.md](ACTUALIZACION.md). Incluye respaldo, migración y rollback. No usar `docker compose down -v` ni ejecutar el instalador inicial sobre una instalación existente. Para otras versiones no hay migración soportada todavía.
 
 ## 7. Desinstalación
 
@@ -84,7 +84,7 @@ El comando conserva volúmenes. Para retirar la instalación de forma reversible
 
 ## 8. GitHub
 
-Una vez creado y publicado `networldcu/networld-vpn`, el flujo `.github/workflows/release.yml` empaqueta el código de la etiqueta exacta y publica el ZIP y el SHA-256. El script `bootstrap.sh` los descarga y verifica consistencia; el hash proviene del mismo repositorio, no constituye una firma independiente. Revisar la procedencia antes de instalar. La URL no funciona hasta que la etiqueta y sus archivos existan. No ejecutar scripts remotos directamente sin revisarlos. El flujo genera imágenes GHCR y un borrador del release; el ZIP de fuentes compila localmente. El ZIP publicado usa imágenes por digest. Ver [GITHUB.md](GITHUB.md).
+Una vez creado y publicado `networldcu/networld-vpn`, el flujo `.github/workflows/release.yml` empaqueta el código de la etiqueta exacta y publica el ZIP y el SHA-256. El script `bootstrap.sh` los descarga y verifica consistencia; el hash proviene del mismo repositorio, no constituye una firma independiente. Revisar la procedencia antes de instalar. La URL no funciona hasta que la etiqueta y sus archivos existan. No ejecutar scripts remotos directamente sin revisarlos. El flujo genera imágenes GHCR y publica automáticamente el release; el ZIP de fuentes compila localmente. El ZIP publicado usa imágenes por digest. Ver [GITHUB.md](GITHUB.md).
 
 Cuotas y limitaciones / Quota limitations: [CUOTAS.md](CUOTAS.md).
 

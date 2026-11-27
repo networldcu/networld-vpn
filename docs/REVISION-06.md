@@ -10,3 +10,7 @@ Alcance: interfaz, autenticación y migración; no auditoría integral. Se manti
 ## Validaciones locales
 
 35 pruebas Python aprobadas (33 heredadas y 2 nuevas). Chromium: páginas Configuración y activación 2FA a 1366 y 390 px, sin desbordamiento horizontal y con separación mínima de 10 px entre el campo TOTP y el botón. HTML servido por TestClient con agente simulado; no es una prueba de Docker real ni de toda la interfaz.
+
+## 0.6.0-beta.2
+
+42 pruebas Python aprobadas (35 anteriores y 7 nuevas), sintaxis Bash y YAML verificadas localmente. Las pruebas adicionales cubren conflictos de puertos y redes, selección de puerto TLS, monitorización de certificados y publicación automática. Docker no está disponible en el entorno de desarrollo: las pruebas Compose y Caddy se incluyen en CI pero aún no se han ejecutado aquí. Pendientes: coexistencia real, confianza de CA en navegador, prueba IP permitida/denegada, restauración y rollback, ARM64 real. No se automatiza DNS-01 ni el cambio de modo HTTPS de una instalación existente.

@@ -16,17 +16,17 @@ DOMAIN=$(sed -n 's/^PANEL_DOMAIN=//p' .env)
 [[ $DOMAIN =~ ^[a-zA-Z0-9.-]+$ ]] || exit 1
 printf '\n=== DNS / IPv4 ===\n'; getent ahostsv4 "$DOMAIN" || true
 printf '\n=== Interfaces / routes ===\n'; ip -br -4 addr; ip -4 route
-if grep -q '^COMPOSE_PROFILES=caddy$' .env; then
+MODE=$(sed -n 's/^NWV_TLS_MODE=//p' .env); MODE=${MODE:-external}
+if grep -qx 'COMPOSE_PROFILES=caddy' .env && [[ $MODE == external ]]; then MODE=caddy; fi
+PORT=$(sed -n 's/^PANEL_HTTPS_PORT=//p' .env); PORT=${PORT:-443}
+[[ $PORT =~ ^[0-9]+$ ]] || exit 1
+URL="https://$DOMAIN"; [[ $PORT == 443 ]] || URL+=":$PORT"
+args=(); if [[ -f tls-trust/root.crt && ( $MODE == local || $MODE == custom ) ]]; then args+=(--cacert tls-trust/root.crt); fi
+probe() { curl "${args[@]}" -sS --max-time 8 -o /dev/null -w 'HTTP %{http_code}\n' "$@" "$URL/login"; }
+if [[ $MODE != external ]]; then
   printf '\n=== HTTPS loopback (SNI, certificate verification) ===\n'
-  if curl -sS --max-time 8 --resolve "$DOMAIN:443:127.0.0.1" -o /dev/null -w 'HTTP %{http_code}\n' "https://$DOMAIN/login"; then
-    printf '=== HTTPS LAN ===\n'
-    while read -r address; do
-      printf '%s: ' "$address"
-      curl -sS --max-time 5 --resolve "$DOMAIN:443:$address" -o /dev/null -w 'HTTP %{http_code}\n' "https://$DOMAIN/login" || true
-    done < <(ip -o -4 addr show scope global | awk '$2 !~ /^(docker|br-|veth)/ {split($4,a,"/"); print a[1]}')
-  else echo 'Local TLS not yet verified; inspect Caddy logs.'; fi
-else echo 'External proxy: verify HTTPS at its configured address.'; fi
+  probe --resolve "$DOMAIN:$PORT:127.0.0.1" || echo 'Local TLS not verified; inspect Caddy and CA.'
+else echo 'External proxy: verify HTTPS at configured address.'; fi
 printf '\n=== HTTPS via normal DNS ===\n'
-if ! curl -sS --max-time 8 -o /dev/null -w 'HTTP %{http_code}\n' "https://$DOMAIN/login"; then
-  echo 'DNS path failed. If local TLS succeeds, inspect DNS, routing or NAT reflection. No firewall changes applied.'
-fi
+probe || echo 'DNS path failed; inspect DNS, routing or NAT reflection. No firewall changes applied.'
+echo 'Expected HTTP 200; 403 may indicate the configured IP allowlist. No TLS validation bypass used.'

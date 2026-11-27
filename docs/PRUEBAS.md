@@ -29,3 +29,10 @@ Seguir ACTUALIZACION.md, apartado 4; probar en VM de laboratorio antes de public
 ## Validación 0.4.0-beta.1
 
 27 pruebas Python (19 heredadas, 8 nuevas) superadas, incluyendo migración de BD antigua, login por correo/usuario, revocación, vector TOTP y protección de reutilización, recuperación, zona auto/manual, nuevas páginas, deduplicación de avisos y perfiles/vencimiento simulados. Sintaxis Bash y YAML revisadas. Pruebas reales pendientes: actualización y rollback Docker, handshake UDP, bloqueo/renovación con tráfico, SMTP, GPG con volúmenes reales, temporizador y restauración en clon, Ubuntu 26.04. Ver guía de actualización.
+
+## Validación 0.6.0-beta.2
+
+- VM clonada con Docker existente y un servicio de prueba en TCP 80/443. Confirmar que `local` recomienda puerto alternativo; probar conflicto TCP/UDP y red solapada sin detener servicios. Confirmar estado del contenedor original antes/después.
+- Probar las cuatro modalidades, incluido certificado propio, acceso desde navegador con CA local verificada, 2FA, rechazo de CA equivocada, restricción IP y reinicio de Caddy con CA persistente. Comprobar que 80/443 no se publican en modos local/custom y panel no expone HTTP.
+- CI ejecutará `tests/compose-check.sh`: renderiza los cuatro modelos Compose y valida los Caddyfiles en un contenedor sin red. No sustituye pruebas reales de TLS, de Ubuntu ni de WireGuard. El workflow publica automáticamente después de controles; revisar asset y versiones en el panel.
+- Actualizar clon de beta.1; confirmar modo, certificados y datos intactos; hacer rollback, verificar versiones y persistencia. No probar primero en un servidor crítico.

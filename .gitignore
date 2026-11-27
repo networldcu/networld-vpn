@@ -10,3 +10,6 @@ release-images.json
 *.zip.sha256
 *.gpg
 *.passphrase
+
+/tls-private/
+/tls-trust/

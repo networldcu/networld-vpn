@@ -1,4 +1,4 @@
-# NETWORLD VPN 0.5.0-beta.1 → 0.6.0-beta.1
+# NETWORLD VPN 0.6.0-beta.1 → 0.6.0-beta.2
 
 Beta para laboratorio. Solo se admite esta ruta de migración directa. Conserva usuario, correo, contraseña, TOTP, sesiones, peers, claves, estadísticas, cuotas, perfiles, SMTP, certificados y configuración existente. No cambia reglas de NAT ni firewall. No se promete continuidad de sesiones ante cualquier circunstancia; tener códigos de recuperación disponibles. Haz un snapshot y prueba en un clon. El ZIP entregado localmente es de fuentes: compila localmente. El ZIP generado en GitHub contiene `release-images.json` con los digests publicados y descarga las imágenes. No hay cambio de versión automático.
 
@@ -13,7 +13,7 @@ df -h /opt /root /var/lib/docker
 timedatectl
 ```
 
-Esperar `0.5.0-beta.1`. Conservar un snapshot, respaldos y códigos de recuperación 2FA. Registrar totales, claves públicas, perfiles y versión. No compartir secretos. Hay interrupción temporal durante la copia fría y recreación, pero la descarga o construcción se realiza antes de detener contenedores. No ejecutar `install.sh` sobre la instancia.
+Esperar `0.6.0-beta.1`. Conservar un snapshot, respaldos y códigos de recuperación 2FA. Registrar totales, claves públicas, perfiles y versión. No compartir secretos. Hay interrupción temporal durante la copia fría y recreación, pero la descarga o construcción se realiza antes de detener contenedores. No ejecutar `install.sh` sobre la instancia.
 
 ## 2. Actualizar desde el ZIP local (sin esperar GitHub)
 
@@ -21,9 +21,9 @@ Subir el ZIP y SHA-256 a `/root/` por un medio autorizado. Ejecutar como root:
 
 ```bash
 cd /root
-sha256sum -c networld-vpn-0.6.0-beta.1.zip.sha256
-unzip networld-vpn-0.6.0-beta.1.zip
-cd networld-vpn-0.6.0-beta.1
+sha256sum -c networld-vpn-0.6.0-beta.2.zip.sha256
+unzip networld-vpn-0.6.0-beta.2.zip
+cd networld-vpn-0.6.0-beta.2
 less upgrade.sh
 ```
 
@@ -31,13 +31,13 @@ Si el hash no coincide, detenerse. Salir de less con q. Ejecutar `bash upgrade.s
 
 ## 3. Alternativa: actualización desde GitHub
 
-Solo después de publicar el release y hacer públicas las dos imágenes, siguiendo [GITHUB.md](GITHUB.md). Descargar el bootstrap de esa versión y revisar antes de ejecutar. También puede usarse el bootstrap instalado en 0.5.
+Solo después de publicar el release y hacer públicas las dos imágenes, siguiendo [GITHUB.md](GITHUB.md). Descargar el bootstrap de esa versión y revisar antes de ejecutar. También puede usarse el bootstrap instalado en 0.6.0-beta.1.
 
 ```bash
 cd /root
-curl -fL --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.6.0-beta.1/networld-vpn-0.6.0-beta.1.bootstrap.sh -o nwv-bootstrap-06.sh
+curl -fL --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.6.0-beta.2/networld-vpn-0.6.0-beta.2.bootstrap.sh -o nwv-bootstrap-06.sh
 less nwv-bootstrap-06.sh
-bash nwv-bootstrap-06.sh 0.6.0-beta.1 upgrade
+bash nwv-bootstrap-06.sh 0.6.0-beta.2 upgrade
 ```
 
 Confirmar `PROCEED` tras revisar el script descargado y `UPGRADE` para iniciar. El bootstrap comprueba el SHA-256 del ZIP y su estructura. El manifiesto fija los digests de ambas imágenes. Si una descarga falla, el actualizador no detiene el stack. No usar credenciales de GitHub en servidores de usuarios. El SHA-256 publicado junto al ZIP no constituye firma independiente. Una vez instalada 0.6, para versiones futuras compatibles el panel muestra el comando `sudo bash /opt/networld-vpn/bootstrap.sh VERSION upgrade`; verificar las notas de la versión objetivo primero.
@@ -52,7 +52,7 @@ bash scripts/verify.sh
 docker compose logs --tail=60 agent panel
 ```
 
-Esperado: `0.6.0-beta.1`, panel y agente healthy, Agent socket OK: True, History OK: True, Quotas OK: True. Iniciar sesión con usuario/correo actual, contraseña y 2FA si activado. Revisar datos y Administración → Actualizaciones. Si se usó GHCR:
+Esperado: `0.6.0-beta.2`, panel y agente healthy, Agent socket OK: True, History OK: True, Quotas OK: True. Iniciar sesión con usuario/correo actual, contraseña y 2FA si activado. Revisar datos y Administración → Actualizaciones. Si se usó GHCR:
 
 ```bash
 grep -E '^NWV_(AGENT|PANEL)_IMAGE=' .env
@@ -61,7 +61,7 @@ docker compose images
 
 Deben aparecer referencias `ghcr.io/networldcu/...@sha256:...`. Si se usó el ZIP local no se esperan esas variables. Seleccionar Beta + estable o Solo estable, pulsar Buscar actualizaciones. Si el release todavía no es público, la consulta puede fallar; no equivale a estar actualizado. Las versiones más nuevas no implican compatibilidad de migración. La consulta se limita a los 100 releases más recientes; no descarga ni ejecuta imágenes desde web. Validar 2FA, estadísticas, cuotas y respaldos. La conectividad externa UDP sigue pendiente en el laboratorio.
 
-## 5. Rollback a 0.5.0-beta.1
+## 5. Rollback a 0.6.0-beta.1
 
 Usar la ruta real impresa por el actualizador, con marcador `complete` y etiquetas de imagen intactas. No limpiar imágenes ni respaldos mientras se valida. Si está activo el temporizador de respaldo, detenerlo:
 
@@ -76,7 +76,7 @@ Después, reemplazar el ejemplo por la ruta efectiva:
 bash /opt/networld-vpn/scripts/rollback.sh /root/networld-vpn-upgrade-YYYYMMDDTHHMMSSZ
 ```
 
-Confirmar `ROLLBACK`. El script detiene el stack, conserva el estado nuevo en un directorio aparte, restaura ambos volúmenes, código e imágenes 0.5 y vuelve a iniciar. Los cambios posteriores no quedan activos. Comprobar `cat /opt/networld-vpn/VERSION`, `docker compose ps` y `bash scripts/verify.sh`. Revisar posibles credenciales revocadas que se recuperen del backup; reactivar el temporizador si corresponde. El procedimiento de rollback en Docker real sigue pendiente de pruebas; conservar snapshot.
+Confirmar `ROLLBACK`. El script detiene el stack, conserva el estado nuevo en un directorio aparte, restaura ambos volúmenes, código e imágenes 0.6.0-beta.1 y vuelve a iniciar. Los cambios posteriores no quedan activos. Comprobar `cat /opt/networld-vpn/VERSION`, `docker compose ps` y `bash scripts/verify.sh`. Revisar posibles credenciales revocadas que se recuperen del backup; reactivar el temporizador si corresponde. El procedimiento de rollback en Docker real sigue pendiente de pruebas; conservar snapshot.
 
 ## 6. Operaciones adicionales
 

@@ -19,7 +19,7 @@ import releases
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.6.0-beta.1'
+VERSION='0.6.0-beta.2'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -419,7 +419,7 @@ async def statistics_csv(req:Request,period:str='7',start:str='',end:str='',peer
 async def server(req:Request):
     require(req)
     cert=await asyncio.to_thread(monitor.certificate,DOMAIN)
-    return render(req,'server.html',cert=cert,metrics=monitor.metrics(),human=human,domain=DOMAIN,endpoint=m.ENDPOINT,port=m.PORT,network=str(m.NETWORK),dns=m.DNS,proxy=os.getenv('TLS_PROXY','external'))
+    return render(req,'server.html',cert=cert,metrics=monitor.metrics(),human=human,domain=DOMAIN,endpoint=m.ENDPOINT,port=m.PORT,network=str(m.NETWORK),dns=m.DNS,proxy=os.getenv('TLS_PROXY','external'),https_port=os.getenv('PANEL_HTTPS_PORT','443'))
 
 def host_zone():
     value=os.getenv('NWV_HOST_ZONE','UTC')

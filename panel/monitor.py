@@ -16,9 +16,13 @@ def metrics():
 
 def certificate(domain):
     ctx=ssl.create_default_context()
-    target='caddy' if os.getenv('TLS_PROXY','external')=='caddy' else domain
+    mode=os.getenv('TLS_PROXY','external')
+    target='caddy' if mode in ('caddy','local','custom') else domain
     try:
-        with socket.create_connection((target,443),timeout=4) as conn:
+        port=443 if target=='caddy' else int(os.getenv('PANEL_HTTPS_PORT','443'))
+        ca=Path('/tls-trust/root.crt')
+        if mode in ('local','custom') and ca.is_file(): ctx.load_verify_locations(cafile=str(ca))
+        with socket.create_connection((target,port),timeout=4) as conn:
             with ctx.wrap_socket(conn,server_hostname=domain) as tls:
                 cert=tls.getpeercert()
                 return {'ok':True,'issuer':', '.join(v for part in cert['issuer'] for k,v in part if k in ('organizationName','commonName')),'start':cert['notBefore'],'end':cert['notAfter'],'days':int((ssl.cert_time_to_seconds(cert['notAfter'])-time.time())//86400),'tls':tls.version(),'target':target}
