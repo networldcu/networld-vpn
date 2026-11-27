@@ -1,4 +1,4 @@
-# NETWORLD VPN · 0.6.0-beta.2
+# NETWORLD VPN · 0.6.0-beta.3
 
 Self-hosted, free and open-source WireGuard administration. Un servidor por panel; interfaz en español e inglés. GPL-3.0-only.
 
@@ -9,8 +9,8 @@ Self-hosted, free and open-source WireGuard administration. Un servidor por pane
 Descarga el kit completo, descomprímelo en un Ubuntu de laboratorio y revisa `install.sh` antes de ejecutarlo como administrador. El script solicita dominio, endpoint, red, DNS, idioma y proxy; crea `/opt/networld-vpn`, descarga imágenes por digest si el kit tiene manifiesto de release, o las construye localmente, y solicita la contraseña de administración. No instala clientes ni modifica sus ajustes. Para Docker ya instalado utiliza la instalación existente.
 
 ```sh
-unzip networld-vpn-0.6.0-beta.2.zip
-cd networld-vpn-0.6.0-beta.2
+unzip networld-vpn-0.6.0-beta.3.zip
+cd networld-vpn-0.6.0-beta.3
 sudo bash install.sh
 ```
 
@@ -24,7 +24,7 @@ Admin authentication, peer create/edit/suspend/reactivate/delete/key rotation, Q
 
 ## Actualización / Upgrade
 
-For an existing 0.6.0-beta.1 deployment, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
+For an existing 0.6.0-beta.2 deployment, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
 
 See [quota behavior and limitations](docs/CUOTAS.md).
 
@@ -38,8 +38,12 @@ Username/email + password, TOTP with hashed single-use recovery codes, revocable
 
 ## 0.6 beta
 
-[Review and limitations](docs/REVISION-06.md) · [Publish into the existing repository](docs/PUBLICAR-06.md) · [Upgrade from 0.6.0-beta.1](docs/ACTUALIZACION.md).
+[Review and limitations](docs/REVISION-06.md) · [Publish into the existing repository](docs/PUBLICAR-06.md) · [Upgrade from 0.6.0-beta.2](docs/ACTUALIZACION.md).
 
 ## 0.6.0-beta.2 — HTTPS and shared Docker
 
 Four HTTPS modes: public ACME, local CA on an alternate port, administrator-provided PEM certificates, or external proxy. Read [HTTPS and shared Docker](docs/HTTPS.md). Read-only port and network preflight, independent Compose installation for supported package sources, and optional admin IP/CIDR restrictions in integrated Caddy. Existing installations retain their HTTPS mode on upgrade. 42 Python tests passed locally; real Compose/Caddy validation is required in CI.
+
+## 0.6.0-beta.3 — Live dashboard
+
+Dashboard data refreshes every five seconds without reloading the page, with pause and connection status. The bootstrap verifies the archive and asks directly for PROCEED; no pager or unzip dependency. Favicon uses the existing project mark. Peer list and statistics retain their 30-second refresh.

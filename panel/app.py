@@ -19,7 +19,7 @@ import releases
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.6.0-beta.2'
+VERSION='0.6.0-beta.3'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -68,6 +68,8 @@ templates=Jinja2Templates(directory=base/'templates')
 async def headers(request,call_next):
     r=await call_next(request)
     for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
+    # Read-only polling must not reissue a stale session cookie after logout or a settings change.
+    if request.url.path=='/dashboard/live' and 'set-cookie' in r.headers: del r.headers['set-cookie']
     return r
 
 # A single event-loop worker serializes mutations; the lock also guards reconciliation.
@@ -200,16 +202,22 @@ async def logout(req:Request):
 
 @app.get('/')
 @app.get('/peers')
+@app.get('/dashboard/live')
 async def dashboard(req:Request,category:str=''):
-    if not auth(req): return redirect('/login')
+    live=req.url.path=='/dashboard/live'
+    if not auth(req):
+        if live: raise HTTPException(401,'Authentication required')
+        return redirect('/login')
     with m.db() as c: rows=[dict(r) for r in c.execute('SELECT id,name,description,ip,public,enabled,created,category,expires FROM peers ORDER BY category COLLATE NOCASE,name COLLATE NOCASE,id')]
     categories=sorted({p['category'] for p in rows if p['category']})
     if req.url.path=='/peers' and category: rows=[p for p in rows if p['category']==category]
     try: state=await asyncio.to_thread(call,'stats')
     except (OSError,ValueError,RuntimeError): state=None
     hist=await history_data(7,zone=zone_name())
-    try: q=(await asyncio.to_thread(call,'quotas'))['policies']
-    except (OSError,ValueError,RuntimeError,KeyError): q={}
+    q={}
+    if req.url.path=='/peers':
+        try: q=(await asyncio.to_thread(call,'quotas'))['policies']
+        except (OSError,ValueError,RuntimeError,KeyError): pass
     total_up=total_down=recent=0; now=time.time()
     history_by_id=hist['by_id'] if hist else {}
     for p in rows:
@@ -223,7 +231,7 @@ async def dashboard(req:Request,category:str=''):
         recent+=int(p['recent'])
     with m.db() as c: enabled_keys={r[0] for r in c.execute('SELECT public FROM peers WHERE enabled=1')}
     unexpected=len(set(state['peers'])-enabled_keys) if state else 0
-    return render(req,'peers.html' if req.url.path=='/peers' else 'dashboard.html',peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message=req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=True,metrics=monitor.metrics(),human=human)
+    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),human=human)
 
 @app.get('/peers/new')
 def new(req:Request):

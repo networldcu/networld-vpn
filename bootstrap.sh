@@ -4,7 +4,7 @@ set -Eeuo pipefail
 umask 077
 VERSION=${1:-}; ACTION=${2:-install}
 [[ $EUID == 0 && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ && ( $ACTION == install || $ACTION == upgrade ) ]] || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade]'; exit 1; }
-for cmd in curl python3 sha256sum unzip; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done
+for cmd in curl python3 sha256sum; do command -v "$cmd" >/dev/null || { echo "Missing $cmd. Install curl, python3 and coreutils if needed, then retry."; exit 1; }; done
 NAME=networld-vpn-$VERSION.zip
 BASE=https://github.com/networldcu/networld-vpn/releases/download/v$VERSION
 TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
@@ -20,14 +20,15 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     for x in z.infolist():
         p=pathlib.PurePosixPath(x.filename)
         if not p.parts or p.parts[0]!=sys.argv[2] or '..' in p.parts or '\\' in x.filename or stat.S_ISLNK(x.external_attr>>16): sys.exit('Unsafe archive entry')
+    z.extractall()
+    for x in z.infolist():
+        if not x.is_dir() and x.external_attr>>16 & 0o111:
+            pathlib.Path(x.filename).chmod(0o700)
 PY
-unzip -q "$NAME"
 cd "networld-vpn-$VERSION"
 [[ $(cat VERSION) == "$VERSION" && -f release-images.json ]] || { echo 'Invalid release kit'; exit 1; }
 echo "Verified release $VERSION. Action: $ACTION."
-read -rp 'Review downloaded script? Press Enter to open it, q to cancel: ' response
-[[ $response != q ]] || exit 1
-if command -v less >/dev/null; then less "$ACTION.sh"; else cat "$ACTION.sh"; fi
+echo 'Run only releases you trust. The ZIP checksum verifies integrity, not an independent signature.'
 read -rp 'Type PROCEED to run the selected release as root: ' response
 [[ $response == PROCEED ]] || exit 1
 NWV_RELEASE_REQUIRED=1 bash "$ACTION.sh"

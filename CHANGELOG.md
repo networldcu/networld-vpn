@@ -1,5 +1,11 @@
 # 0.6.0-beta.2
 
+## 0.6.0-beta.3
+- Dashboard dinámico cada 5 s, sin recargar la página; pausa, estado y última consulta; endpoint autenticado.
+- Favicon SVG con la marca del proyecto.
+- Bootstrap sin visor obligatorio, con confirmación PROCEED; extracción por Python y sin dependencia unzip.
+- Migración directa desde 0.6.0-beta.2 con configuración y datos existentes.
+
 - Shared Docker preflight for published ports, host routes and Docker networks; conservative Compose-only installation on existing Docker.
 - Alternate HTTPS port with Caddy local CA or administrator-provided PEM, optional admin IP/CIDR restriction, CA export and certificate monitoring.
 - Automatic release publication after tests, Compose/Caddy checks, multi-platform build and asset verification. Beta tags remain pre-releases.

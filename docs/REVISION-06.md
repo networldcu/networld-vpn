@@ -14,3 +14,9 @@ Alcance: interfaz, autenticación y migración; no auditoría integral. Se manti
 ## 0.6.0-beta.2
 
 42 pruebas Python aprobadas (35 anteriores y 7 nuevas), sintaxis Bash y YAML verificadas localmente. Las pruebas adicionales cubren conflictos de puertos y redes, selección de puerto TLS, monitorización de certificados y publicación automática. Docker no está disponible en el entorno de desarrollo: las pruebas Compose y Caddy se incluyen en CI pero aún no se han ejecutado aquí. Pendientes: coexistencia real, confianza de CA en navegador, prueba IP permitida/denegada, restauración y rollback, ARM64 real. No se automatiza DNS-01 ni el cambio de modo HTTPS de una instalación existente.
+
+## 0.6.0-beta.3
+
+46 pruebas Python aprobadas (42 heredadas y 4 nuevas), sintaxis Bash y JavaScript verificadas. El endpoint de lectura requiere sesión válida y no renueva la cookie ni consume mensajes flash; si se pierde acceso, el navegador deja de consultar. No hay cambios de esquema, motor de cuotas ni agente. La página de inicio consulta cada 5 s tras completar la consulta anterior, sin solicitudes simultáneas; las páginas Peers y Estadísticas conservan sus recargas cada 30 s. La frecuencia es de consulta, no garantía de muestra nueva. El bootstrap conserva verificación de hash, estructura y confirmación PROCEED; para evitar el visor al migrar desde beta.2 descargar el nuevo bootstrap. La revisión del código sigue siendo recomendable.
+
+Chromium a 1366 y 390 px: prueba local con HTML real renderizado por TestClient y fetch simulado; confirmó cambio de métricas sin recarga, pausa/reanudación, conservación de datos ante HTTP 503, detención ante HTTP 401 y ausencia de desbordamiento horizontal/errores JavaScript. No se probó una conexión real de navegador contra Docker (la navegación de prueba estaba bloqueada por el entorno). Validar en los dos servidores y medir carga con peers reales. Se mantiene publicación automática tras CI.

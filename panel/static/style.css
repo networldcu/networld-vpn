@@ -36,3 +36,9 @@ button:hover,.button:hover{filter:brightness(1.08);text-decoration:none}
 .totp-grid img{width:100%;height:auto;max-width:240px;background:#fff;padding:8px;border-radius:8px;display:block}
 .secret-code{display:block;padding:12px;background:var(--input);border:1px solid var(--border);border-radius:7px;overflow-wrap:anywhere;user-select:all}
 @media(max-width:600px){.card{padding:16px}.card .fields>div:has(>button),.card .fields>.actions{grid-column:1/-1}.card form:not(.actions)>button{max-width:100%}.totp-grid,.authenticator-list{grid-template-columns:1fr}.card .actions>label{width:100%}.card .actions{row-gap:12px}}
+/* Live dashboard controls stay outside the updated regions. */
+.live-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:12px 0;color:var(--muted);font-size:13px}
+.live-toolbar button{margin-left:auto;min-height:42px}
+#live-status[data-state="live"]{color:var(--blue)}
+#live-status[data-state="error"],#live-status[data-state="expired"],#live-status[data-state="degraded"]{font-weight:700;color:var(--fg)}
+@media(max-width:600px){.live-toolbar button{margin-left:0}.live-toolbar{gap:10px}.live-toolbar #live-status{width:100%}}
