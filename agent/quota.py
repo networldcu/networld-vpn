@@ -77,6 +77,8 @@ class Quotas:
                 warning=any(l and n*100>=l*80 for l,n in ((ul,usedu),(dl,usedd),(tl,usedu+usedd)))
                 out[pid]={'up':ul,'down':dl,'total':tl,'period':period,'zone':zone,'custom':custom,'next':nxt,'used_up':usedu,'used_down':usedd,'blocked':blocked,'warning':warning}
         return out
-    def events(self):
+    def events(self,pid=None):
         with closing(self.ledger.connect()) as c:
-            return [list(r) for r in c.execute('SELECT pid,ts,action,up,down FROM quota_events ORDER BY id DESC LIMIT 200')]
+            sql='SELECT pid,ts,action,up,down FROM quota_events'
+            if pid is None: return [list(r) for r in c.execute(sql+' ORDER BY id DESC LIMIT 200')]
+            return [list(r) for r in c.execute(sql+' WHERE pid=? ORDER BY id DESC LIMIT 100',(pid,))]

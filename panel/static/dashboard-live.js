@@ -11,7 +11,7 @@
     status.textContent = status.dataset[key];
     status.dataset.state = key;
   };
-  const showCurrent = () => setStatus(root.dataset.agentOnline === '1' && root.dataset.historyOnline === '1' ? 'live' : 'degraded');
+  const showCurrent = () => setStatus(root.dataset.agentOnline === '1' && root.dataset.historyOnline === '1' && root.dataset.sampleFresh === '1' && root.dataset.historyFresh === '1' ? 'live' : 'degraded');
   const stamp = () => {last.textContent = `${status.dataset.last}: ${new Date().toLocaleTimeString(document.documentElement.lang)}`;};
   function schedule(delay = interval) {
     clearTimeout(timer);
@@ -51,6 +51,8 @@
       }
       root.dataset.agentOnline = next.dataset.agentOnline;
       root.dataset.historyOnline = next.dataset.historyOnline;
+      root.dataset.sampleFresh = next.dataset.sampleFresh;
+      root.dataset.historyFresh = next.dataset.historyFresh;
       showCurrent(); stamp();
     } catch (_) {
       if (!paused && !document.hidden) setStatus('error');

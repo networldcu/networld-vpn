@@ -2,6 +2,9 @@
 import base64, ipaddress, json, os, pathlib, socketserver, subprocess, tempfile, time, signal
 from ledger import Ledger
 from quota import Quotas, validate_policy
+from telemetry import Telemetry
+telemetry=Telemetry()
+quota_snapshot=None
 
 DATA = pathlib.Path('/data')
 SOCK = '/run/nwv/agent.sock'
@@ -68,6 +71,7 @@ def apply_linked(state):
     for pid,policy in state.get('linked',{}).items(): quotas.ensure(int(pid),policy,ids)
 
 def enforce(sample=True):
+    global quota_snapshot
     if sample: ledger.record(stats()['peers'])
     ids=identities(desired['identities']); q=quotas.evaluate(ids)
     denied={k for pid,keys in ids.items() if q.get(pid,{}).get('blocked') or (desired.get('expiry',{}).get(str(pid),0) and desired['expiry'][str(pid)]<=time.time()) for k in keys}
@@ -75,6 +79,7 @@ def enforce(sample=True):
     current=stats()['peers']
     if {p['public']:p['ip']+'/32' for p in effective}!={k:v['allowed'] for k,v in current.items()}:
         apply(effective); ledger.record(stats()['peers'])
+    quota_snapshot=q
     return q
 
 def init():
@@ -125,7 +130,13 @@ class Handler(socketserver.StreamRequestHandler):
             line=self.rfile.readline(1048577)
             if not line or len(line)>1048576: raise ValueError('request too large')
             req=json.loads(line)
-            if req=={'op':'stats'}: result=stats()
+            if req=={'op':'stats'}: result={**stats(),'telemetry':telemetry.snapshot}
+            elif req=={'op':'audit_events'}:
+                result={'events':quotas.events()}
+            elif isinstance(req,dict) and set(req)=={'op','pid'} and req['op']=='peer_view':
+                pid=req['pid']; ids=identities(desired['identities'])
+                if type(pid) is not int or pid not in ids or quota_snapshot is None: raise ValueError('unknown peer or unconfirmed quota')
+                result={'quota':quota_snapshot.get(pid),'activity':ledger.activity(ids[pid]),'events':quotas.events(pid=pid),'sample':telemetry.snapshot.get('ts')}
             elif req=={'op':'diagnostics'}:
                 state=stats(); sample=ledger.summary(0,1); result={'forwarding':pathlib.Path('/proc/sys/net/ipv4/ip_forward').read_text().strip()=='1','port':int(run('wg','show','wg0','listen-port')),'peer_count':len(state['peers']),'recent_count':sum(1 for v in state['peers'].values() if v['handshake'] and 0<=time.time()-v['handshake']<=180),'last_sample':sample['last_sample'],'nat_rule':any('MASQUERADE' in r and str(NET) in r for r in run('iptables','-t','nat','-S','POSTROUTING').splitlines()),'forward_rules':sum(1 for r in run('iptables','-S','FORWARD').splitlines() if '-j ACCEPT' in r)}
             elif isinstance(req,dict) and set(req) in ({'op','start','end'},{'op','start','end','zone','keys'}) and req['op']=='history':
@@ -157,8 +168,13 @@ class AccountingServer(socketserver.UnixStreamServer):
     def service_actions(self):
         if time.monotonic()>=self.next_sample:
             self.next_sample=time.monotonic()+5
-            try: enforce()
+            try:
+                enforce()
+                telemetry.sample(stats()['peers'])
             except Exception as exc:
+                telemetry.previous=None
+                telemetry.series.clear()
+                telemetry.snapshot={'ts':None,'rates':{},'series':[]}
                 print('traffic/quota sample failed:',type(exc).__name__,flush=True)
                 # Fail closed if accounting cannot be trusted. Retry on next sample.
                 try: apply([])

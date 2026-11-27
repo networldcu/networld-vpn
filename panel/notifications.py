@@ -60,7 +60,13 @@ def observe(agent,cert,backup=None):
         if backup is not None: current['backup_failed:0']=('backup_failed','Backup',backup.get('status')=='failed')
         for key,(kind,subject,active) in current.items():
             old=c.execute('SELECT active FROM notice_state WHERE key=?',(key,)).fetchone()
-            if active and (not old or not old[0]): emit(c,kind,subject)
+            if active and (not old or not old[0]):
+                emit(c,kind,subject)
+                if kind not in ('quota_blocked',):
+                    pid=int(key.split(':')[-1]) or None
+                    c.execute('INSERT INTO audit(action,peer_id,peer_name,actor) VALUES(?,?,?,?)',('alert_'+kind,pid,subject if pid else '', 'system'))
+            if kind=='agent_down' and old and old[0] and not active:
+                c.execute("INSERT INTO audit(action,actor) VALUES('alert_agent_down_clear','system')")
             c.execute('INSERT INTO notice_state VALUES(?,?) ON CONFLICT(key) DO UPDATE SET active=excluded.active',(key,int(active)))
         # Event rows lack unique IDs in legacy protocol. Use full tuple digest and only new events after baseline.
         if agent is not None:

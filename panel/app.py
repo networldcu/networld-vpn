@@ -16,16 +16,19 @@ import monitor
 import account
 import notifications
 import releases
+import portal
+import events as event_meta
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.6.0-beta.3'
+VERSION='0.6.0-beta.4'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
 m.init()
 account.init()
 notifications.init()
+portal.init()
 DUMMY=PH.hash(secrets.token_urlsafe(32))
 
 def call(op, **data):
@@ -70,6 +73,8 @@ async def headers(request,call_next):
     for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
     # Read-only polling must not reissue a stale session cookie after logout or a settings change.
     if request.url.path=='/dashboard/live' and 'set-cookie' in r.headers: del r.headers['set-cookie']
+    if request.url.path=='/portal' or request.url.path.startswith('/portal/'):
+        r.raw_headers=[(k,v) for k,v in r.raw_headers if not (k.lower()==b'set-cookie' and v.startswith(b'nwv_session='))]
     return r
 
 # A single event-loop worker serializes mutations; the lock also guards reconciliation.
@@ -96,6 +101,7 @@ async def observe_alerts():
             except (OSError,ValueError): pass
             await asyncio.to_thread(notifications.observe,data,cert,backup)
             await asyncio.to_thread(notifications.deliver_one)
+            await asyncio.to_thread(prune_audit)
         except Exception as exc: print('notification worker:',type(exc).__name__,flush=True)
 
 def tr(req,es,en): return en if req.session.get('lang',os.getenv('DEFAULT_LANG','es'))=='en' else es
@@ -139,7 +145,11 @@ def human(n):
         if n<1024 or unit=='TiB': return f'{n:.1f} {unit}' if unit!='B' else f'{int(n)} B'
         n/=1024
 
-def audit(c,action,pid=None): c.execute('INSERT INTO audit(action,peer_id) VALUES(?,?)',(action,pid))
+def audit(c,action,pid=None,detail='',actor='admin',name=None):
+    if name is None and pid is not None:
+        r=c.execute('SELECT name FROM peers WHERE id=? UNION ALL SELECT name FROM peer_history WHERE peer_id=? LIMIT 1',(pid,pid)).fetchone()
+        name=r[0] if r else ''
+    c.execute('INSERT INTO audit(action,peer_id,peer_name,actor,detail) VALUES(?,?,?,?,?)',(action,pid,name or '',actor,detail))
 
 @app.post('/language')
 async def language(req:Request):
@@ -167,7 +177,7 @@ async def login(req:Request):
         try: valid=len(password)<=1024 and PH.verify(r[0] if r else DUMMY,password) and bool(r) and bool(identity) and identity in (a['username'],a['email'])
         except VerificationError: valid=False
         if not valid:
-            account.failure(c); return render(req,'login.html',message=tr(req,'Credenciales incorrectas.','Invalid credentials.'))
+            account.failure(c); audit(c,'login_failed',actor='unknown'); return render(req,'login.html',message=tr(req,'Credenciales incorrectas.','Invalid credentials.'))
         if a['totp']:
             pending=account.challenge(c); lang=req.session.get('lang','es'); theme=req.session.get('theme','dark'); req.session.clear(); req.session.update(challenge=pending,lang=lang,theme=theme)
             return redirect('/login/2fa')
@@ -188,7 +198,7 @@ async def second(req:Request):
         if not account.challenge_ok(c,challenge): return redirect('/login')
         if account.limited(c): return render(req,'second.html',message=tr(req,'Demasiados intentos. Espera 5 minutos.','Too many attempts. Wait 5 minutes.'))
         if not account.verify_second(c,code):
-            account.failure(c); return render(req,'second.html',message=tr(req,'Código incorrecto o utilizado.','Invalid or used code.'))
+            account.failure(c); audit(c,'2fa_failed',actor='unknown'); return render(req,'second.html',message=tr(req,'Código incorrecto o utilizado.','Invalid or used code.'))
         c.execute('DELETE FROM login_challenges WHERE token=?',(account.digest(challenge),)); c.execute('DELETE FROM attempts'); audit(c,'login_2fa'); token=account.issue(c); r=c.execute('SELECT password FROM admin WHERE id=1').fetchone()
     return session_login(req,token,r[0])
 
@@ -198,6 +208,7 @@ async def logout(req:Request):
     with m.db() as c:
         if req.session.get('sid'): c.execute('DELETE FROM admin_sessions WHERE token=?',(account.digest(req.session['sid']),))
         if req.session.get('challenge'): c.execute('DELETE FROM login_challenges WHERE token=?',(account.digest(req.session['challenge']),))
+        if req.session.get('admin')==1: audit(c,'logout')
     req.session.clear(); return redirect('/login')
 
 @app.get('/')
@@ -223,6 +234,7 @@ async def dashboard(req:Request,category:str=''):
     for p in rows:
         s=state['peers'].get(p['public']) if state else None
         p.update(up=human(s['upload'] if s else None),down=human(s['download'] if s else None),recent=bool(s and s['handshake'] and 0<=now-s['handshake']<=180),applied=(bool(s and s['allowed']==p['ip']+'/32') if p['enabled'] else s is None) if state else False)
+        p['raw_up']=s['upload'] if s else None; p['raw_down']=s['download'] if s else None
         p['expired']=bool(p['expires'] and p['expires']<=now)
         p['expiry_label']=format_time(p['expires'],zone_name())
         p['quota_blocked']=bool(q.get(str(p['id']),{}).get('blocked'))
@@ -231,7 +243,14 @@ async def dashboard(req:Request,category:str=''):
         recent+=int(p['recent'])
     with m.db() as c: enabled_keys={r[0] for r in c.execute('SELECT public FROM peers WHERE enabled=1')}
     unexpected=len(set(state['peers'])-enabled_keys) if state else 0
-    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),human=human)
+    tele=state.get('telemetry',{}) if state else {}; ts=tele.get('ts')
+    fresh=bool(ts and 0<=now-ts<=20)
+    history_fresh=bool(hist and hist.get('last_ts') and 0<=now-hist['last_ts']<=20)
+    rates=tele.get('rates',{}) if fresh else {}; series=tele.get('series',[]) if fresh else []
+    for p in rows: p['rate']=rates.get(p['public'])
+    total_rate=tele.get('totals') if fresh else None
+    chart_max=max([0.001]+[v for point in series for v in point[1:] if v is not None])
+    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
 
 @app.get('/peers/new')
 def new(req:Request):
@@ -274,13 +293,91 @@ async def action(req:Request,pid:int):
     async with lock:
         old=peer(pid)
         with m.db() as c:
-            if op=='delete': c.execute('DELETE FROM peers WHERE id=?',(pid,))
+            if op=='delete':
+                portal.revoke(c,pid); c.execute('DELETE FROM peers WHERE id=?',(pid,))
             elif op=='rotate':
                 private,public=m.keys(); c.execute('UPDATE peers SET private=?,public=? WHERE id=?',(private,public,pid)); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,pid,old['name']))
             else: c.execute('UPDATE peers SET enabled=? WHERE id=?',(int(op=='enable'),pid))
-            audit(c,op,pid)
+            audit(c,op,pid,name=old['name'])
         await sync_message(req)
     return redirect('/peers')
+
+@app.get('/peers/{pid}/portal')
+def portal_settings(req:Request,pid:int):
+    require(req); p=peer(pid)
+    with m.db() as c: enabled=portal.enabled(c,pid)
+    return render(req,'portal_admin.html',p=p,enabled=enabled,portal_url=portal_url(),key=None)
+
+def portal_url():
+    port=os.getenv('PANEL_HTTPS_PORT','443')
+    return f'https://{DOMAIN}'+(':'+port if port!='443' else '')+'/portal'
+
+@app.post('/peers/{pid}/portal')
+async def portal_change(req:Request,pid:int):
+    require(req); f=await checked(req); p=peer(pid); op=f.get('action')
+    if op not in ('issue','revoke') or f.get('confirm')!='yes': raise HTTPException(400,'Confirmation required')
+    with m.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if op=='issue': key=portal.issue(c,pid); audit(c,'portal_issued',pid)
+        else: portal.revoke(c,pid); audit(c,'portal_revoked',pid); key=None
+    return render(req,'portal_admin.html',p=p,enabled=op=='issue',portal_url=portal_url(),key=key)
+
+def portal_render(req,name,**kw):
+    csrf_value=req.cookies.get(portal.CSRF)
+    if not portal.valid(csrf_value): csrf_value=secrets.token_urlsafe(32)
+    # Independent UI; no admin session or navigation is used by the portal.
+    lang=kw.pop('lang',req.cookies.get('nwv_portal_lang',os.getenv('DEFAULT_LANG','es')))
+    lang='en' if lang=='en' else 'es'
+    r=templates.TemplateResponse(request=req,name=name,context={'version':VERSION,'lang':lang,'t':lambda es,en:en if lang=='en' else es,'csrf':csrf_value,**kw})
+    r.set_cookie(portal.CSRF,csrf_value,secure=True,httponly=True,samesite='strict',path='/',max_age=portal.TTL)
+    return r
+
+@app.get('/portal')
+async def portal_page(req:Request):
+    sid=req.cookies.get(portal.COOKIE)
+    with m.db() as c: row=portal.current(c,sid)
+    if row is None: return portal_render(req,'portal_login.html',message='')
+    p=dict(row); pid=p['id']; zone=zone_name()
+    hist=await history_data(7,zone=zone,filter_id=pid)
+    try:
+        view=await asyncio.to_thread(call,'peer_view',pid=pid)
+        if not isinstance(view,dict) or not {'quota','activity','events','sample'}<=set(view): view=None
+    except (OSError,ValueError,RuntimeError,KeyError): view=None
+    # Revocation/deletion during agent I/O must not leak a stale response.
+    with m.db() as c: current=portal.current(c,sid)
+    if current is None or current['id']!=pid: return redirect('/portal')
+    p=dict(current); now=time.time(); sample=view.get('sample') if view else None
+    fresh=bool(sample and 0<=now-sample<=20)
+    return portal_render(req,'portal_home.html',p=p,view=view,hist=hist,zone=zone,fmt=format_time,human=human,now=now,fresh=fresh)
+
+async def portal_checked(req):
+    f=await req.form(max_fields=6,max_files=0)
+    if not portal.csrf_ok(req.cookies.get(portal.CSRF),str(f.get('csrf',''))): raise HTTPException(403,'Invalid CSRF token')
+    return f
+
+@app.post('/portal/login')
+async def portal_login(req:Request):
+    f=await portal_checked(req); key=str(f.get('key','')).strip()
+    with m.db() as c:
+        session,pid=portal.login(c,key)
+        if pid is not None:
+            portal.logout(c,req.cookies.get(portal.COOKIE)); audit(c,'portal_login',pid,actor='peer')
+    if pid is None:
+        return portal_render(req,'portal_login.html',message=session)
+    r=redirect('/portal'); r.set_cookie(portal.COOKIE,session,secure=True,httponly=True,samesite='strict',path='/',max_age=portal.TTL)
+    return r
+
+@app.post('/portal/logout')
+async def portal_logout(req:Request):
+    await portal_checked(req)
+    with m.db() as c: portal.logout(c,req.cookies.get(portal.COOKIE))
+    r=redirect('/portal'); r.delete_cookie(portal.COOKIE,path='/',secure=True,httponly=True,samesite='strict'); return r
+
+@app.post('/portal/language')
+async def portal_language(req:Request):
+    f=await portal_checked(req); r=redirect('/portal')
+    r.set_cookie('nwv_portal_lang','en' if f.get('lang')=='en' else 'es',secure=True,httponly=True,samesite='strict',path='/portal',max_age=portal.TTL)
+    return r
 
 @app.get('/peers/{pid}/config')
 async def view_config(req:Request,pid:int):
@@ -303,19 +400,64 @@ async def qr(req:Request,pid:int):
     require(req); cfg=await exported(pid); img=qrcode.make(cfg); out=io.BytesIO(); img.save(out,format='PNG')
     return Response(out.getvalue(),media_type='image/png')
 
-def audit_rows(query='',limit=1000):
+def audit_retention(c):
+    r=c.execute("SELECT value FROM settings WHERE key='audit_retention'").fetchone()
+    return int(r[0]) if r and r[0] in ('0','30','90','365') else 0
+
+def prune_audit():
     with m.db() as c:
-        return c.execute("SELECT ts,action,peer_id FROM audit WHERE instr(lower(action),lower(?))>0 OR (?<>'' AND CAST(peer_id AS TEXT)=?) OR ?='' ORDER BY id DESC LIMIT ?",(query,query,query,query,limit)).fetchall()
+        days=audit_retention(c)
+        if days: c.execute("DELETE FROM audit WHERE ts < datetime('now',?)",(f'-{days} days',))
+
+async def audit_rows(query='',limit=1000,category='',level='',start='',end=''):
+    zone=ZoneInfo(zone_name()); lo=hi=None
+    try:
+        if start: lo=datetime.fromisoformat(start).replace(tzinfo=zone).timestamp()
+        if end: hi=(datetime.fromisoformat(end).replace(tzinfo=zone)+timedelta(days=1)).timestamp()
+        if lo is not None and hi is not None and lo>=hi: raise ValueError()
+    except (ValueError,OverflowError): raise HTTPException(400,'Invalid date range')
+    with m.db() as c:
+        days=audit_retention(c)
+        names={r[0]:r[1] for r in c.execute('SELECT peer_id,name FROM peer_history')}
+        names.update({r[0]:r[1] for r in c.execute('SELECT id,name FROM peers')})
+        rows=[dict(r) for r in c.execute("SELECT ts,action,peer_id,peer_name,actor,detail FROM audit ORDER BY id DESC LIMIT 10000")]
+    agent_available=True
+    try: raw=(await asyncio.to_thread(call,'audit_events'))['events']
+    except (OSError,ValueError,RuntimeError,KeyError,TypeError): raw=[]; agent_available=False
+    for pid,ts,action,u,d in raw:
+        rows.append({'ts':datetime.fromtimestamp(ts,timezone.utc).strftime('%Y-%m-%d %H:%M:%S'),'action':'quota_event_'+action,'peer_id':pid,'peer_name':names.get(pid,''),'actor':'agent','detail':'','up':u,'down':d})
+    out=[]
+    for r in rows:
+        ts=datetime.fromisoformat(r['ts']).replace(tzinfo=timezone.utc).timestamp()
+        if lo is not None and ts<lo or hi is not None and ts>=hi: continue
+        r['peer_name']=r['peer_name'] or names.get(r['peer_id'],'')
+        r=event_meta.enrich(r); r['local']=format_time(ts,str(zone))
+        if category and r['category']!=category or level and r['level']!=level: continue
+        if query and query.casefold() not in ' '.join(str(r.get(k,'')) for k in ('action','peer_id','peer_name','es','en','detail')).casefold(): continue
+        out.append(r)
+    out.sort(key=lambda r:r['ts'],reverse=True)
+    return out[:limit],agent_available,days
 
 @app.get('/audit')
-def logs(req:Request,q:str=''):
-    require(req); q=q[:100]
-    return render(req,'audit.html',rows=audit_rows(q),q=q)
+async def logs(req:Request,q:str='',category:str='',level:str='',start:str='',end:str=''):
+    require(req); q=q[:100]; rows,available,days=await audit_rows(q,1000,category,level,start,end)
+    return render(req,'audit.html',rows=rows,q=q,category=category,level=level,start=start,end=end,available=available,days=days,meta=event_meta,human=human,zone=zone_name())
 
 @app.get('/audit.csv')
-def logs_csv(req:Request,q:str=''):
-    require(req); out=io.StringIO(); w=csv.writer(out); w.writerow(['utc','action','peer_id']); w.writerows(audit_rows(q[:100],10000))
+async def logs_csv(req:Request,q:str='',category:str='',level:str='',start:str='',end:str=''):
+    require(req); rows,_,_=await audit_rows(q[:100],10000,category,level,start,end); out=io.StringIO(); w=csv.writer(out)
+    w.writerow(['utc','local','action','category','level','actor','peer_id','peer_name','detail','upload_bytes','download_bytes'])
+    for r in rows: w.writerow([event_meta.csv_safe(r.get(k,'')) for k in ('ts','local','action','category','level','actor','peer_id','peer_name','detail','up','down')])
     return Response(out.getvalue(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="networld-vpn-audit.csv"'})
+
+@app.post('/audit/retention')
+async def audit_settings(req:Request):
+    require(req); f=await checked(req); days=str(f.get('days',''))
+    if days not in ('0','30','90','365') or f.get('confirm')!='yes': raise HTTPException(400,'Confirmation required')
+    with m.db() as c:
+        c.execute("INSERT INTO settings VALUES('audit_retention',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(days,)); audit(c,'audit_retention',detail=days+' days')
+    await asyncio.to_thread(prune_audit)
+    return redirect('/audit')
 
 def update_channel():
     with m.db() as c:
@@ -380,6 +522,7 @@ async def history_data(days=7,start=None,end=None,zone=None,filter_id=None):
         out={}
         for key,u,d in rows:
             pid,name=mapping.get(key,('unknown','—'))
+            if filter_id is not None and pid!=filter_id: continue
             prev=out.get(pid,(0,0)); out[pid]=(prev[0]+u,prev[1]+d)
         return out
     total=aggregate(raw['totals']); selected=aggregate(raw['selected']); names={pid:name for pid,name in mapping.values()}
@@ -388,7 +531,7 @@ async def history_data(days=7,start=None,end=None,zone=None,filter_id=None):
     maxval=max([1]+[max(v) for v in byday.values()]); chart=[]
     for i in range(count):
         date=start+timedelta(days=i); u,d=byday.get(date.date().isoformat(),(0,0)); chart.append({'date':date.strftime('%Y-%m-%d'),'up':human(u),'down':human(d),'u':round(u/maxval*100),'d':round(d/maxval*100)})
-    return {'up':sum(v[0] for v in total.values()),'down':sum(v[1] for v in total.values()),'by_id':total,'rows':rows,'chart':chart,'axis':[human(maxval*i/4) for i in (4,3,2,1,0)],'period_up':human(sum(v[0] for v in selected.values())),'period_down':human(sum(v[1] for v in selected.values())),'last':format_time(raw['last_sample'],zone or 'UTC') if raw['last_sample'] else '—'}
+    return {'last_ts':raw.get('last_sample'),'up':sum(v[0] for v in total.values()),'down':sum(v[1] for v in total.values()),'by_id':total,'rows':rows,'chart':chart,'axis':[human(maxval*i/4) for i in (4,3,2,1,0)],'period_up':human(sum(v[0] for v in selected.values())),'period_down':human(sum(v[1] for v in selected.values())),'last':format_time(raw['last_sample'],zone or 'UTC') if raw['last_sample'] else '—'}
 
 async def get_period(period,start,end,filter_id):
     zone=zone_name(); z=ZoneInfo(zone)
@@ -442,7 +585,7 @@ def zone_name():
     value=zone_mode(); return host_zone() if value=='auto' else value
 
 def format_time(ts,zone):
-    return datetime.fromtimestamp(ts,ZoneInfo(zone)).strftime('%Y-%m-%d %H:%M %Z') if ts else '—'
+    return datetime.fromtimestamp(ts,ZoneInfo(zone)).strftime('%Y-%m-%d %H:%M:%S %Z') if ts else '—'
 
 @app.get('/settings')
 def settings(req:Request):

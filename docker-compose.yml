@@ -62,6 +62,7 @@ services:
     environment:
       PANEL_DOMAIN: ${PANEL_DOMAIN:?required}
       PANEL_ALLOWED_CIDRS: ${PANEL_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
+      PANEL_PORTAL_ALLOWED_CIDRS: ${PANEL_PORTAL_ALLOWED_CIDRS:-127.0.0.1/32 ::1/128}
     ports: ['80:80/tcp', '443:443/tcp']
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro

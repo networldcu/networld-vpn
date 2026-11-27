@@ -1,5 +1,13 @@
 # 0.6.0-beta.2
 
+## 0.6.0-beta.4
+
+- Separate live WireGuard byte counters, sampled rates and lifetime usage; independent agent/history freshness and 12 rate samples. No page reload.
+- Rich bilingual audit events with peer labels, actor, local time, category/severity/date filters, CSV and opt-in local retention. Agent quota events include recorded consumption.
+- Read-only per-peer portal, independent 256-bit access keys shown once, hashed at rest, revocable server-side sessions, CSRF and global login throttling; no VPN keys used as credentials.
+- Persistent observed handshakes (90 days), quota details and filtered usage history. Optional portal-only Caddy CIDRs; admin ACL unchanged.
+- Additive migrations; 0.6.0-beta.3 upgrade and rollback. Namespace regression test. See docs/PORTAL.md and docs/REVISION-06.md.
+
 ## 0.6.0-beta.3
 - Dashboard dinámico cada 5 s, sin recargar la página; pausa, estado y última consulta; endpoint autenticado.
 - Favicon SVG con la marca del proyecto.

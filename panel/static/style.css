@@ -42,3 +42,6 @@ button:hover,.button:hover{filter:brightness(1.08);text-decoration:none}
 #live-status[data-state="live"]{color:var(--blue)}
 #live-status[data-state="error"],#live-status[data-state="expired"],#live-status[data-state="degraded"]{font-weight:700;color:var(--fg)}
 @media(max-width:600px){.live-toolbar button{margin-left:0}.live-toolbar{gap:10px}.live-toolbar #live-status{width:100%}}
+
+/* Live rates and independent portal */
+.live-bars{display:flex;gap:6px;align-items:end;min-height:90px}.live-bars svg{width:calc(100% / 12);height:100px;max-width:50px;background:var(--input);border-radius:3px}.portal-main{width:min(920px,100%);margin:0 auto;padding:24px}.portal-main .login{margin:30px auto;max-width:460px}.portal-main .summary-row{flex-wrap:wrap;gap:8px}.portal-main .card{margin-bottom:16px}.portal-main .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:600px){.portal-main{padding:14px}.portal-main .metrics{grid-template-columns:1fr}}

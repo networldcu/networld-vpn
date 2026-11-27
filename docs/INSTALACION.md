@@ -9,8 +9,8 @@ Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.6.0-beta.3.zip
-cd networld-vpn-0.6.0-beta.3
+unzip networld-vpn-0.6.0-beta.4.zip
+cd networld-vpn-0.6.0-beta.4
 less install.sh
 sudo bash install.sh
 ```
@@ -71,7 +71,7 @@ sudo bash scripts/verify.sh
 
 ## 6. Actualización y rollback
 
-Para actualizar desde 0.6.0-beta.2, seguir exclusivamente [ACTUALIZACION.md](ACTUALIZACION.md). Incluye respaldo, migración y rollback. No usar `docker compose down -v` ni ejecutar el instalador inicial sobre una instalación existente. Para otras versiones no hay migración soportada todavía.
+Para actualizar desde 0.6.0-beta.3, seguir exclusivamente [ACTUALIZACION.md](ACTUALIZACION.md). Incluye respaldo, migración y rollback. No usar `docker compose down -v` ni ejecutar el instalador inicial sobre una instalación existente. Para otras versiones no hay migración soportada todavía.
 
 ## 7. Desinstalación
 

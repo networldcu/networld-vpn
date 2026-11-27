@@ -1,6 +1,6 @@
 FROM python:3.12-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends wireguard-tools iproute2 iptables tzdata && rm -rf /var/lib/apt/lists/* && mkdir -p /data /run/nwv && chmod 700 /data
 WORKDIR /app
-COPY agent.py ledger.py quota.py ./
+COPY agent.py ledger.py quota.py telemetry.py ./
 ENV PYTHONUNBUFFERED=1
 CMD ["python", "agent.py"]

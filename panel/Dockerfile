@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 nwv && useradd -u 10001 -g 10001 -M nwv && install -d -m 0700 -o nwv -g nwv /data
-COPY app.py model.py monitor.py account.py notifications.py releases.py ./
+COPY app.py model.py monitor.py account.py notifications.py releases.py portal.py events.py ./
 COPY templates/ templates/
 COPY static/ static/
 USER 10001:10001

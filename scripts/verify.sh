@@ -11,7 +11,7 @@ printf '\n=== Forwarding / handshake / host zone ===\n'
 docker compose exec -T agent cat /proc/sys/net/ipv4/ip_forward
 docker compose exec -T agent wg show wg0 latest-handshakes
 printf 'Host zone: %s\n' "$(bash scripts/host-zone.sh)"
-docker compose exec -T panel python -c 'import app,time; print("Agent socket OK:", bool(app.call("stats")["public"])); now=int(time.time()); h=app.call("history",start=now-now%86400,end=now-now%86400+86400); print("History OK:", "totals" in h, "last_sample:",h["last_sample"]); q=app.call("quotas"); print("Quotas OK:","policies" in q)'
+docker compose exec -T panel python -c 'import app,time; s=app.call("stats"); print("Agent socket OK:", bool(s["public"])); print("Telemetry sample:",s.get("telemetry",{}).get("ts")); now=int(time.time()); h=app.call("history",start=now-now%86400,end=now-now%86400+86400); print("History OK:", "totals" in h, "last_sample:",h["last_sample"]); q=app.call("quotas"); print("Quotas OK:","policies" in q)'
 DOMAIN=$(sed -n 's/^PANEL_DOMAIN=//p' .env)
 [[ $DOMAIN =~ ^[a-zA-Z0-9.-]+$ ]] || exit 1
 printf '\n=== DNS / IPv4 ===\n'; getent ahostsv4 "$DOMAIN" || true

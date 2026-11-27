@@ -44,7 +44,10 @@ def init():
         CREATE TABLE IF NOT EXISTS quota_profiles(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,policy TEXT NOT NULL);""")
         for col,decl in [('category',"TEXT NOT NULL DEFAULT ''"),('expires','INTEGER NOT NULL DEFAULT 0'),('profile_id','INTEGER')]:
             if col not in {r[1] for r in c.execute('PRAGMA table_info(peers)')}: c.execute(f'ALTER TABLE peers ADD COLUMN {col} {decl}')
-    cipher(); secret_file('session.key',lambda:secrets.token_hex(32).encode())
+        for col,decl in [('peer_name',"TEXT NOT NULL DEFAULT ''"),('actor',"TEXT NOT NULL DEFAULT ''"),('detail',"TEXT NOT NULL DEFAULT ''")]:
+            if col not in {r[1] for r in c.execute('PRAGMA table_info(audit)')}: c.execute(f'ALTER TABLE audit ADD COLUMN {col} {decl}')
+        c.execute('CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts)')
+    cipher(); secret_file('session.key' ,lambda:secrets.token_hex(32).encode())
 
 def ipv4_list(s, networks=False):
     parts=[x.strip() for x in s.split(',') if x.strip()]
