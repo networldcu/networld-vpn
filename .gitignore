@@ -1,0 +1,12 @@
+.env
+__pycache__/
+.pytest_cache/
+*.sqlite3*
+*.key
+*.zip
+*.tar.gz
+
+release-images.json
+*.zip.sha256
+*.gpg
+*.passphrase

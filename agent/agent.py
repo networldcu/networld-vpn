@@ -1,0 +1,181 @@
+"""Privileged network worker. Only public keys cross the local socket."""
+import base64, ipaddress, json, os, pathlib, socketserver, subprocess, tempfile, time, signal
+from ledger import Ledger
+from quota import Quotas, validate_policy
+
+DATA = pathlib.Path('/data')
+SOCK = '/run/nwv/agent.sock'
+NET = ipaddress.IPv4Network(os.environ.get('VPN_NETWORK', '10.66.66.0/24'))
+PORT = int(os.environ.get('VPN_PORT', '51820'))
+SERVER = next(NET.hosts())
+
+def run(*args, stdin=None):
+    return subprocess.run(args, input=stdin, text=True, capture_output=True, check=True, timeout=15).stdout.strip()
+
+def atomic(path, data):
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as f:
+        f.write(data); f.flush(); os.fsync(f.fileno()); name=f.name
+    os.replace(name, path)
+    fd=os.open(path.parent,os.O_DIRECTORY); os.fsync(fd); os.close(fd)
+
+def key_ok(key):
+    try: return isinstance(key,str) and len(base64.b64decode(key,validate=True))==32 and base64.b64encode(base64.b64decode(key)).decode()==key
+    except (ValueError,TypeError): return False
+
+def validate(peers):
+    if not isinstance(peers,list) or len(peers)>4096: raise ValueError('invalid peers')
+    keys=set(); ips=set()
+    for p in peers:
+        if not isinstance(p,dict) or set(p)!={'public','ip'} or not key_ok(p['public']): raise ValueError('invalid peer')
+        ip=ipaddress.IPv4Address(p['ip'])
+        if ip not in NET or ip in (NET.network_address, NET.broadcast_address,SERVER) or p['public'] in keys or ip in ips: raise ValueError('invalid or duplicate address/key')
+        keys.add(p['public']); ips.add(ip)
+    return peers
+
+def apply(peers):
+    validate(peers)
+    # syncconf preserves sessions of unchanged peers. No shell or arbitrary commands.
+    key=(DATA/'server.key').read_text().strip()
+    conf=f'[Interface]\nPrivateKey = {key}\nListenPort = {PORT}\n'
+    for p in peers: conf+=f"\n[Peer]\nPublicKey = {p['public']}\nAllowedIPs = {p['ip']}/32\n"
+    with tempfile.NamedTemporaryFile(mode='w',dir=DATA) as f:
+        f.write(conf); f.flush(); run('wg','syncconf','wg0',f.name)
+
+def identities(raw):
+    if not isinstance(raw,dict) or len(raw)>4096: raise ValueError('invalid identities')
+    result={}; used=set()
+    for pid,keys in raw.items():
+        if not isinstance(pid,str) or not pid.isdecimal() or not 0<int(pid)<2**63 or not isinstance(keys,list) or not keys or len(keys)>4096: raise ValueError('invalid identity')
+        if any(not key_ok(k) or k in used for k in keys) or len(set(keys))!=len(keys): raise ValueError('invalid identity key')
+        used.update(keys); result[int(pid)]=keys
+    return result
+
+def desired_state(raw):
+    if isinstance(raw,list): return {'peers':validate(raw),'identities':{}}
+    if not isinstance(raw,dict) or not {'peers','identities'}<=set(raw) or set(raw)-{'peers','identities','expiry','linked'}: raise ValueError('invalid desired state')
+    peers=validate(raw['peers']); ids=identities(raw['identities'])
+    allkeys={k for keys in ids.values() for k in keys}
+    if any(p['public'] not in allkeys for p in peers): raise ValueError('missing identity')
+    for key,until in raw.get('expiry',{}).items():
+        if not isinstance(key,str) or not key.isdecimal() or int(key) not in ids or type(until) is not int or not 0<until<2**40: raise ValueError('invalid expiry')
+    for key,policy in raw.get('linked',{}).items():
+        if not isinstance(key,str) or not key.isdecimal() or int(key) not in ids or policy.get('period')=='custom': raise ValueError('invalid linked profile')
+        validate_policy(policy,int(time.time()))
+    return raw
+
+def apply_linked(state):
+    ids=identities(state['identities'])
+    for pid,policy in state.get('linked',{}).items(): quotas.ensure(int(pid),policy,ids)
+
+def enforce(sample=True):
+    if sample: ledger.record(stats()['peers'])
+    ids=identities(desired['identities']); q=quotas.evaluate(ids)
+    denied={k for pid,keys in ids.items() if q.get(pid,{}).get('blocked') or (desired.get('expiry',{}).get(str(pid),0) and desired['expiry'][str(pid)]<=time.time()) for k in keys}
+    effective=[p for p in desired['peers'] if p['public'] not in denied]
+    current=stats()['peers']
+    if {p['public']:p['ip']+'/32' for p in effective}!={k:v['allowed'] for k,v in current.items()}:
+        apply(effective); ledger.record(stats()['peers'])
+    return q
+
+def init():
+    global ledger, quotas, desired
+    os.umask(0o077)
+    ledger=Ledger(DATA/'traffic.sqlite3')
+    quotas=Quotas(ledger)
+    seed=DATA/'legacy-traffic.json'
+    if seed.exists():
+        legacy=json.loads(seed.read_text())
+        ledger.record(legacy['peers'],legacy['ts'],seed=True)
+        seed.unlink()
+    # The interface is recreated on startup; never compare its counters to the old epoch.
+    ledger.reset_epoch()
+    if not (DATA/'server.key').exists(): atomic(DATA/'server.key',run('wg','genkey')+'\n')
+    if subprocess.run(['ip','link','show','wg0'],capture_output=True).returncode==0: run('ip','link','delete','wg0')
+    run('ip','link','add','wg0','type','wireguard')
+    run('ip','address','add',f'{SERVER}/{NET.prefixlen}','dev','wg0')
+    run('wg','set','wg0','private-key',str(DATA/'server.key'),'listen-port',str(PORT))
+    # Rules scoped to this dedicated container namespace, never host firewall.
+    run('iptables','-F','FORWARD')
+    run('iptables','-F','INPUT')
+    run('iptables','-t','nat','-F','POSTROUTING')
+    run('iptables','-P','FORWARD','DROP')
+    run('iptables','-A','FORWARD','-i','wg0','-o','eth0','-s',str(NET),'-j','ACCEPT')
+    run('iptables','-A','FORWARD','-i','eth0','-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
+    run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-o','eth0','-j','MASQUERADE')
+    # No services on VPN interface; peers cannot use the agent as a management endpoint.
+    run('iptables','-A','INPUT','-i','wg0','-j','DROP')
+    state=DATA/'peers.json'
+    desired=desired_state(json.loads(state.read_text())) if state.exists() else {'peers':[],'identities':{}}
+    apply_linked(desired)
+    enforce()
+    run('ip','link','set','wg0','up')
+
+def stats():
+    rows=run('wg','show','wg0','dump').splitlines()
+    result={}
+    for line in rows[1:]:
+        p=line.split('\t'); result[p[0]]={'allowed':p[3],'handshake':int(p[4]),'upload':int(p[5]),'download':int(p[6])}
+    return {'public':run('wg','show','wg0','public-key'),'peers':result}
+
+class Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        global desired
+        self.request.settimeout(10)
+        try:
+            line=self.rfile.readline(1048577)
+            if not line or len(line)>1048576: raise ValueError('request too large')
+            req=json.loads(line)
+            if req=={'op':'stats'}: result=stats()
+            elif req=={'op':'diagnostics'}:
+                state=stats(); sample=ledger.summary(0,1); result={'forwarding':pathlib.Path('/proc/sys/net/ipv4/ip_forward').read_text().strip()=='1','port':int(run('wg','show','wg0','listen-port')),'peer_count':len(state['peers']),'recent_count':sum(1 for v in state['peers'].values() if v['handshake'] and 0<=time.time()-v['handshake']<=180),'last_sample':sample['last_sample'],'nat_rule':any('MASQUERADE' in r and str(NET) in r for r in run('iptables','-t','nat','-S','POSTROUTING').splitlines()),'forward_rules':sum(1 for r in run('iptables','-S','FORWARD').splitlines() if '-j ACCEPT' in r)}
+            elif isinstance(req,dict) and set(req) in ({'op','start','end'},{'op','start','end','zone','keys'}) and req['op']=='history':
+                start,end=req['start'],req['end']
+                if type(start) is not int or type(end) is not int or not 0<=start<end or end-start>367*86400: raise ValueError('invalid period')
+                keys=req.get('keys'); zone=req.get('zone')
+                if keys is not None and (not isinstance(keys,list) or len(keys)>4096 or not all(key_ok(k) for k in keys)): raise ValueError('invalid filter')
+                result=ledger.summary(start,end,zone,keys)
+            elif isinstance(req,dict) and {'op','peers','identities'}<=set(req) and set(req)<={'op','peers','identities','expiry','linked'} and req['op']=='sync':
+                state=desired_state({k:v for k,v in req.items() if k!='op'})
+                ledger.record(stats()['peers'])
+                atomic(DATA/'peers.json',json.dumps(state)); desired=state
+                apply_linked(state)
+                result={'applied':len(state['peers']),'quotas':enforce(False)}
+            elif req=={'op':'quotas'}:
+                result={'policies':enforce(),'events':quotas.events()}
+            elif isinstance(req,dict) and set(req)=={'op','pid','policy'} and req['op']=='quota_set':
+                ledger.record(stats()['peers']); quotas.set(req['pid'],req['policy'],identities(desired['identities'])); result=enforce(False)
+            elif isinstance(req,dict) and set(req)=={'op','pid'} and req['op']=='quota_reset':
+                ledger.record(stats()['peers']); quotas.reset(req['pid'],identities(desired['identities'])); result=enforce(False)
+            else: raise ValueError('invalid operation')
+            out={'ok':True,'result':result}
+        except Exception as exc:
+            print('agent request failed:',type(exc).__name__,flush=True); out={'ok':False,'error':'agent operation failed'}
+        self.wfile.write(json.dumps(out).encode()+b'\n')
+
+class AccountingServer(socketserver.UnixStreamServer):
+    next_sample=0
+    def service_actions(self):
+        if time.monotonic()>=self.next_sample:
+            self.next_sample=time.monotonic()+5
+            try: enforce()
+            except Exception as exc:
+                print('traffic/quota sample failed:',type(exc).__name__,flush=True)
+                # Fail closed if accounting cannot be trusted. Retry on next sample.
+                try: apply([])
+                except Exception: print('fail-closed apply failed',flush=True)
+
+def stop(signum,frame):
+    raise SystemExit(0)
+
+if __name__=='__main__':
+    init()
+    if os.path.exists(SOCK): os.unlink(SOCK)
+    signal.signal(signal.SIGTERM,stop)
+    signal.signal(signal.SIGINT,stop)
+    with AccountingServer(SOCK,Handler) as server:
+        os.chown(SOCK,0,10001); os.chmod(SOCK,0o660)
+        os.chmod('/run/nwv',0o755)
+        try: server.serve_forever()
+        finally:
+            try: ledger.record(stats()['peers'])
+            except Exception as exc: print('final sample failed:',type(exc).__name__,flush=True)

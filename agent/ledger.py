@@ -1,0 +1,53 @@
+"""Persistent transfer accounting. UTC hour buckets, monotonic byte deltas."""
+import sqlite3, time
+from contextlib import closing
+
+class Ledger:
+    def __init__(self,path):
+        self.path=path
+        with closing(self.connect()) as c, c:
+            c.executescript('''CREATE TABLE IF NOT EXISTS baseline(public TEXT PRIMARY KEY, up INTEGER NOT NULL, down INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS hourly(public TEXT NOT NULL, hour INTEGER NOT NULL, up INTEGER NOT NULL, down INTEGER NOT NULL, PRIMARY KEY(public,hour));
+            CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);''')
+    def connect(self):
+        c=sqlite3.connect(self.path,timeout=10)
+        c.execute('PRAGMA journal_mode=WAL'); c.execute('PRAGMA synchronous=FULL')
+        return c
+    def reset_epoch(self):
+        with closing(self.connect()) as c,c: c.execute('DELETE FROM baseline')
+    def record(self,peers,now=None,seed=False):
+        now=int(time.time() if now is None else now); hour=now-now%3600
+        with closing(self.connect()) as c,c:
+            c.execute('BEGIN IMMEDIATE')
+            if seed and c.execute("SELECT 1 FROM metadata WHERE key='legacy_import'").fetchone(): return
+            old={r[0]:r[1:] for r in c.execute('SELECT public,up,down FROM baseline')}
+            for pub,p in peers.items():
+                u,d=int(p['upload']),int(p['download']); ou,od=old.get(pub,(0,0))
+                if min(u,d)<0: raise ValueError('negative counter')
+                du=u-ou if u>=ou else u; dd=d-od if d>=od else d
+                if du or dd:
+                    c.execute('INSERT INTO hourly VALUES(?,?,?,?) ON CONFLICT(public,hour) DO UPDATE SET up=up+excluded.up,down=down+excluded.down',(pub,hour,du,dd))
+                c.execute('INSERT INTO baseline VALUES(?,?,?) ON CONFLICT(public) DO UPDATE SET up=excluded.up,down=excluded.down',(pub,u,d))
+            for pub in old.keys()-peers.keys(): c.execute('DELETE FROM baseline WHERE public=?',(pub,))
+            c.execute("INSERT INTO metadata VALUES('last_sample',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(str(now),))
+            if seed: c.execute("INSERT INTO metadata VALUES('legacy_import','1')")
+    def summary(self,start,end,zone=None,keys=None):
+        with closing(self.connect()) as c:
+            totals=[list(r) for r in c.execute('SELECT public,SUM(up),SUM(down) FROM hourly GROUP BY public')]
+            selected=[list(r) for r in c.execute('SELECT public,SUM(up),SUM(down) FROM hourly WHERE hour>=? AND hour<? GROUP BY public',(start,end))]
+            # UTC daily aggregates; payload bounded by validated range.
+            days=[list(r) for r in c.execute('SELECT hour-hour%86400,SUM(up),SUM(down) FROM hourly WHERE hour>=? AND hour<? GROUP BY 1 ORDER BY 1',(start,end))]
+            last=c.execute("SELECT value FROM metadata WHERE key='last_sample'").fetchone()
+            if zone is not None:
+                from datetime import datetime
+                from zoneinfo import ZoneInfo
+                z=ZoneInfo(zone); wanted=set(keys) if keys is not None else None
+                grouped={}; sel={}
+                # Legacy UTC hourly buckets are assigned by their start, not individual packet time.
+                for pub,h,u,d in c.execute('SELECT public,hour,up,down FROM hourly WHERE hour>=? AND hour<?',(start,end)):
+                    if wanted is not None and pub not in wanted: continue
+                    day=datetime.fromtimestamp(h,z).date().isoformat()
+                    prev=grouped.get(day,(0,0)); grouped[day]=(prev[0]+u,prev[1]+d)
+                    prev=sel.get(pub,(0,0)); sel[pub]=(prev[0]+u,prev[1]+d)
+                selected=[[k,*v] for k,v in sel.items()]; days=[[k,*v] for k,v in sorted(grouped.items())]
+        return {'totals':totals,'selected':selected,'days':days,'last_sample':int(last[0]) if last else None}

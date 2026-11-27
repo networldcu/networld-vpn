@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Review this script and the selected release before running as root.
+set -Eeuo pipefail
+umask 077
+VERSION=${1:-}; ACTION=${2:-install}
+[[ $EUID == 0 && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ && ( $ACTION == install || $ACTION == upgrade ) ]] || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade]'; exit 1; }
+for cmd in curl python3 sha256sum unzip; do command -v "$cmd" >/dev/null || { echo "Missing $cmd"; exit 1; }; done
+NAME=networld-vpn-$VERSION.zip
+BASE=https://github.com/networld/networld-vpn/releases/download/v$VERSION
+TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
+cd "$TMP"
+for f in "$NAME" "$NAME.sha256"; do curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 15 --max-time 300 "$BASE/$f" -o "$f"; done
+EXPECTED=$(awk 'NR==1 {print $1}' "$NAME.sha256")
+[[ $EXPECTED =~ ^[a-fA-F0-9]{64}$ ]] || exit 1
+printf '%s  %s\n' "$EXPECTED" "$NAME" | sha256sum -c -
+python3 - "$NAME" "networld-vpn-$VERSION" <<'PY'
+import sys,zipfile,stat,pathlib
+with zipfile.ZipFile(sys.argv[1]) as z:
+    if sum(x.file_size for x in z.infolist()) > 100*1024*1024: sys.exit('Oversized release')
+    for x in z.infolist():
+        p=pathlib.PurePosixPath(x.filename)
+        if not p.parts or p.parts[0]!=sys.argv[2] or '..' in p.parts or '\\' in x.filename or stat.S_ISLNK(x.external_attr>>16): sys.exit('Unsafe archive entry')
+PY
+unzip -q "$NAME"
+cd "networld-vpn-$VERSION"
+[[ $(cat VERSION) == "$VERSION" && -f release-images.json ]] || { echo 'Invalid release kit'; exit 1; }
+echo "Verified release $VERSION. Action: $ACTION."
+read -rp 'Review downloaded script? Press Enter to open it, q to cancel: ' response
+[[ $response != q ]] || exit 1
+if command -v less >/dev/null; then less "$ACTION.sh"; else cat "$ACTION.sh"; fi
+read -rp 'Type PROCEED to run the selected release as root: ' response
+[[ $response == PROCEED ]] || exit 1
+NWV_RELEASE_REQUIRED=1 bash "$ACTION.sh"

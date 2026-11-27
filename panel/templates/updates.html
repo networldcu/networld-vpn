@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block body %}
+<h1>{{ t('Actualizaciones','Updates') }}</h1>
+<section class="card"><h2>{{ t('Versión instalada','Installed version') }}: {{ version }}</h2>
+<p>{{ t('Repositorio oficial','Official repository') }}: <a href="https://github.com/networld/networld-vpn">networld/networld-vpn</a></p>
+<form method="post" action="/updates"><input type="hidden" name="csrf" value="{{ csrf }}"><label>{{ t('Canal','Channel') }}<select name="channel"><option value="beta" {% if channel=='beta' %}selected{% endif %}>Beta + {{ t('estable','stable') }}</option><option value="stable" {% if channel=='stable' %}selected{% endif %}>{{ t('Solo estable','Stable only') }}</option></select></label><button>{{ t('Buscar actualizaciones','Check for updates') }}</button></form>
+<p>{{ t('La consulta manual contacta la API pública de GitHub; no envía datos de peers ni credenciales.','Manual checks contact the public GitHub API; no peer data or credentials are sent.') }}</p>
+{% if error %}<p role="alert">{{ t('No se pudo consultar GitHub. Comprueba conectividad, publicación del repositorio o límites de API.','GitHub check failed. Verify connectivity, repository publication or API limits.') }}</p>
+{% elif checked_release and not result %}<p>{{ t('No se encontró una versión publicada más reciente en este canal.','No newer published release found in this channel.') }}</p>
+{% elif result %}<h2>{{ t('Nueva versión disponible','New version available') }}: {{ result.version }}</h2><p><a href="{{ result.url }}">{{ t('Ver release y notas','View release and notes') }}</a></p><p>{{ t('Comprueba que la ruta de migración sea compatible, realiza un snapshot y ejecuta en la consola autorizada del servidor:','Verify the supported migration path, take a snapshot and run from the authorized host console:') }}</p><pre><code>sudo bash /opt/networld-vpn/bootstrap.sh {{ result.version }} upgrade</code></pre>{% endif %}
+<p>{{ t('Por seguridad, la instalación y el rollback se confirman desde consola. El panel no controla Docker.','For security, installation and rollback are confirmed from the console. The panel does not control Docker.') }}</p></section>
+{% endblock %}

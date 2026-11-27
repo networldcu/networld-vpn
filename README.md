@@ -1,0 +1,37 @@
+# NETWORLD VPN · 0.5.0-beta.1
+
+Self-hosted, free and open-source WireGuard administration. Un servidor por panel; interfaz en español e inglés. GPL-3.0-only.
+
+**Beta de laboratorio / Lab beta:** Ubuntu 24.04 y 26.04 LTS son los objetivos de compatibilidad; las versiones 0.1 y 0.2 fueron validadas por el administrador en su laboratorio Ubuntu 24.04; las versiones 0.3 y 0.4 se consideran en pruebas; esta actualización todavía no se ha probado en Docker real. No utilizar para producción ni para información crítica. IPv4 únicamente. Historial persistente incluido; cuotas por muestreo (no límites duros) incluidas.
+
+## Instalación / Installation
+
+Descarga el kit completo, descomprímelo en un Ubuntu de laboratorio y revisa `install.sh` antes de ejecutarlo como administrador. El script solicita dominio, endpoint, red, DNS, idioma y proxy; crea `/opt/networld-vpn`, descarga imágenes por digest si el kit tiene manifiesto de release, o las construye localmente, y solicita la contraseña de administración. No instala clientes ni modifica sus ajustes. Para Docker ya instalado utiliza la instalación existente.
+
+```sh
+unzip networld-vpn-0.5.0-beta.1.zip
+cd networld-vpn-0.5.0-beta.1
+sudo bash install.sh
+```
+
+Read [installation and maintenance (ES)](docs/INSTALACION.md), [English quickstart](docs/ENGLISH.md), [architecture](docs/ARQUITECTURA.md), [release notes](CHANGELOG.md), [security](SECURITY.md) and [test plan](docs/PRUEBAS.md).
+
+Official repository planned: `https://github.com/networld/networld-vpn`. It has not been published or verified. `bootstrap.sh` requires a published tag and matching release assets. No hosted dependency on NETWORLD; the link in the footer is attribution only. Build uses public base images and package repositories. No CDN in the panel.
+
+## Features in this beta
+
+Admin authentication, peer create/edit/suspend/reactivate/delete/key rotation, QR and configuration downloads, client-side split/full IPv4 routes, persistent transfer accounting, historical charts, resource and certificate views, light/dark themes, audit log, encrypted peer private keys, Docker Compose with Caddy or external host HTTPS proxy. Backup/restore utilities. Sample-based quotas and reusable profiles; administrator password change, time zone, CSV and peer filter. No IPv6, PresharedKey, speed limits, multi-admin or multi-server support yet.
+
+## Actualización / Upgrade
+
+For an existing 0.4.0-beta.1 deployment, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
+
+See [quota behavior and limitations](docs/CUOTAS.md).
+
+## 0.4 administrative features
+
+Username/email + password, TOTP with hashed single-use recovery codes, revocable sessions, host zone detection and IANA selector, peer expiry and categories, dynamically linked quota profiles, 5-second approximate sampling, filtered audit export, diagnostics, notifications with optional SMTP, encrypted cold backup downloads. Backup creation/scheduling/restore remain console-only. The server network parameters remain read-only. See [update guide](docs/ACTUALIZACION.md), [encrypted backups](docs/RESPALDOS.md), and [quota limits](docs/CUOTAS.md). 27 automated Python tests passed; no real Docker integration, real SMTP delivery or actual host backup/restore test was performed in the development environment.
+
+## 0.5 distribution / Distribución
+
+[Publicación en GitHub y GHCR](docs/GITHUB.md) · [Upgrade/rollback](docs/ACTUALIZACION.md). Public release workflow builds AMD64/ARM64 images and creates a draft release. Local source ZIP builds locally; the published ZIP pins images by digest. Updates page discovers public beta/stable releases, with explicit console-only install. No GitHub publication performed; real Docker, ARM64 and GHCR tests pending.

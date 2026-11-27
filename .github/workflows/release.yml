@@ -1,0 +1,91 @@
+name: Publish beta or stable release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'networld/networld-vpn'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate tag and run tests
+        run: |
+          set -eu
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+          test "$GITHUB_REF_NAME" = "v$version"
+          pip install -r panel/requirements.txt pytest httpx
+          python -m pytest -q tests
+          find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        id: agent
+        with:
+          context: ./agent
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/networld/networld-vpn-agent:${{ github.ref_name }}
+          labels: org.opencontainers.image.source=https://github.com/networld/networld-vpn
+          cache-from: type=gha,scope=agent
+          cache-to: type=gha,mode=max,scope=agent
+      - uses: docker/build-push-action@v6
+        id: panel
+        with:
+          context: ./panel
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/networld/networld-vpn-panel:${{ github.ref_name }}
+          labels: org.opencontainers.image.source=https://github.com/networld/networld-vpn
+          cache-from: type=gha,scope=panel
+          cache-to: type=gha,mode=max,scope=panel
+      - name: Package immutable image references
+        env:
+          AGENT_DIGEST: ${{ steps.agent.outputs.digest }}
+          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
+        run: |
+          set -eu
+          version=$(cat VERSION)
+          name=networld-vpn-$version
+          work=$(mktemp -d)
+          mkdir "$work/$name"
+          git archive HEAD | tar -x -C "$work/$name"
+          python - "$work/$name/release-images.json" <<'PY'
+          import json,os,pathlib,re,sys
+          v=pathlib.Path('VERSION').read_text().strip()
+          images={}
+          for svc in ('agent','panel'):
+              digest=os.environ[svc.upper()+'_DIGEST']
+              assert re.fullmatch(r'sha256:[a-f0-9]{64}',digest)
+              images[svc]='ghcr.io/networld/networld-vpn-'+svc+'@'+digest
+          pathlib.Path(sys.argv[1]).write_text(json.dumps({'repository':'networld/networld-vpn','version':v,'images':images},indent=2)+'\n')
+          PY
+          (cd "$work" && zip -qr "$GITHUB_WORKSPACE/$name.zip" "$name")
+          sha256sum "$name.zip" > "$name.zip.sha256"
+          cp bootstrap.sh "$name.bootstrap.sh"
+      - name: Create draft release for manual validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(cat VERSION)
+          name=networld-vpn-$version
+          args=()
+          if [[ $version == *-beta.* ]]; then args+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" --verify-tag --draft "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file CHANGELOG.md

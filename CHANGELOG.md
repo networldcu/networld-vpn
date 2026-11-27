@@ -1,0 +1,36 @@
+# 0.5.0-beta.1
+
+- GitHub Actions: build and push panel and agent for AMD64/ARM64, package digest-pinned release ZIP, SHA-256 and bootstrap; draft prerelease for manual approval.
+- Install/upgrade from published release without local rebuild; source kit still builds locally. Upgrade from 0.4.0-beta.1 and rollback preserve existing data.
+- Bilingual authenticated Updates page; beta/stable selection, numeric version ordering, release validation and console-only upgrade. No Docker socket in panel.
+- Publication, installation, upgrade and rollback guides. No actual publication, Docker integration or security audit in this development environment.
+
+# 0.4.0-beta.1
+
+- Perfil administrativo, usuario o correo, TOTP con QR, diez códigos de recuperación de un solo uso, sesiones en SQLite y revocación real.
+- Zona horaria del anfitrión detectada durante instalación/actualización, lista IANA y refresco por consola.
+- Vencimientos independientes y categorías/filtro de peers; perfiles de cuotas vinculados; muestreo aproximado de cinco segundos.
+- Notificaciones por evento con preferencias y SMTP TLS opcional; diagnóstico y exportación de registros.
+- Respaldo cifrado manual/programado por consola, descarga web de archivos cifrados; restauración por consola.
+- Actualización y rollback desde 0.3.0-beta.1. 27 pruebas Python superadas; integración real pendiente. Sin límite duro de bytes, edición de red desde web ni ejecución privilegiada desde web.
+
+# 0.3.0-beta.1
+
+- Cuotas de subida, descarga y combinadas, renovación automática y manual, perfiles copiables e historial. Bloqueo por muestreo (no límite duro).
+- Configuración de contraseña y zona horaria, revocación de sesiones.
+- Estadísticas con filtro, total, CSV, eje y refresco.
+- Actualización desde 0.2.0-beta.1 y rollback. 19 pruebas automatizadas; Docker real pendiente.
+
+# NETWORLD VPN — Changelog
+
+## 0.2.0-beta.1
+
+- Persistent transfer ledger in agent SQLite: counter deltas, epoch resets, UTC buckets, import of available legacy counters, peer identity history through rotation/deletion.
+- Redesigned bilingual dashboard, independent peer list, historical charts, period filters, resource and verified certificate views, light/dark themes, local refresh and provisional SVG branding.
+- Upgrade from 0.1.0-beta.1 preserving environment, keys, database, proxy and volumes; cold backup and rollback scripts; local and DNS-path HTTPS diagnostics, panel healthcheck, installer version fix.
+- Twelve local Python tests passed; Docker integration/upgrade, rollback, Ubuntu 26.04 and real TLS checks still pending. No quota enforcement; counters are sampled and not billing-grade.
+
+## 0.1.0-beta.1
+
+- Initial WireGuard agent, panel, Docker Compose, Caddy/external proxy, CRUD, encrypted peer keys, QR/config downloads, current counters and backup/restore.
+- Validated by the administrator in an Ubuntu 24.04 lab with custom UDP port and NAT; not a stable release.

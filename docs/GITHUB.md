@@ -1,0 +1,63 @@
+# Publicación de NETWORLD VPN 0.5.0-beta.1 en GitHub y GHCR
+
+El proyecto se prepara para `https://github.com/networld/networld-vpn` (no creado ni publicado desde esta entrega). El workflow oficial está limitado a ese repositorio. Se requiere acceso de propietario/administrador a la cuenta `networld` y permiso de publicar paquetes. La guía usa Git local, con autenticación ya configurada de forma segura. No subir `.env`, bases de datos, respaldos, claves, capturas de QR ni datos de instalaciones. Trabajar exclusivamente con el ZIP de código limpio, nunca con `/opt/networld-vpn` de una instalación.
+
+## 1. Crear el repositorio
+
+En GitHub, New repository → owner `networld` → name `networld-vpn` → Public. Para un repositorio nuevo, no inicializar README, licencia o .gitignore; ya están en el kit. Si existe, clonar y revisar historial antes de integrar; no forzar push. Confirmar que Actions está habilitado y la organización permite publicar paquetes y crear releases con GITHUB_TOKEN. No crear PAT para el workflow: utiliza el token temporal y permisos limitados a contents:write y packages:write en el job de release.
+
+## 2. Subir el código y ejecutar CI
+
+En tu equipo de desarrollo, no en el servidor VPN:
+
+```bash
+sha256sum -c networld-vpn-0.5.0-beta.1.zip.sha256
+unzip networld-vpn-0.5.0-beta.1.zip
+cd networld-vpn-0.5.0-beta.1
+# Revisar todos los archivos antes de git add; no debe haber secretos ni .env.
+git init -b main
+git add .
+git status --short
+git diff --cached --stat
+git commit -m 'NETWORLD VPN 0.5.0-beta.1'
+git remote add origin https://github.com/networld/networld-vpn.git
+git push -u origin main
+```
+
+Abrir Actions → Tests y confirmar que pasa. El workflow prueba Python, sintaxis shell, Compose y build nativo. No equivale a una prueba de conectividad VPN ni a una auditoría. Revisar el historial de cambios y definir reglas de protección de main y etiquetas v* antes de publicar. Las acciones externas utilizan tags de versión mayor; fijar a SHAs auditados antes de producción.
+
+## 3. Crear el tag
+
+```bash
+git tag -a v0.5.0-beta.1 -m 'NETWORLD VPN 0.5.0-beta.1'
+git push origin v0.5.0-beta.1
+```
+
+Actions → Publish beta or stable release. Se comprueba que VERSION coincide con la etiqueta, se ejecutan tests, se compilan dos imágenes linux/amd64 y linux/arm64 con Buildx/QEMU y se publican con el tag `v0.5.0-beta.1`. Se crea un release en borrador, con ZIP, SHA-256, bootstrap y manifiesto de digests dentro del ZIP. No se usa un tag latest como referencia de instalación. Los tags de beta se marcan prerelease; estable queda reservado a aprobación explícita. Si falla la publicación, revisar logs y permisos; no sobreescribir una beta ya publicada, emitir una nueva versión corregida.
+
+## 4. Hacer públicas las imágenes y revisar
+
+Desde la cuenta/organización, Packages → networld-vpn-agent → Package settings → Change visibility → Public. Repetir para networld-vpn-panel. Puede ser irreversible; revisar antes de confirmar. Si la organización restringe paquetes públicos, resolver con su propietario antes de publicar el release. El código no contiene secretos deliberados; comprobar igualmente el contenido y los logs. Las dos imágenes deben permitir descargas anónimas. Verificar desde una VM de prueba sin credenciales GHCR:
+
+```bash
+docker pull ghcr.io/networld/networld-vpn-agent:v0.5.0-beta.1
+docker pull ghcr.io/networld/networld-vpn-panel:v0.5.0-beta.1
+docker buildx imagetools inspect ghcr.io/networld/networld-vpn-agent:v0.5.0-beta.1
+docker buildx imagetools inspect ghcr.io/networld/networld-vpn-panel:v0.5.0-beta.1
+```
+
+Confirmar amd64/arm64 y que los digests del índice coinciden con `release-images.json` del ZIP de borrador. Descargar los assets del borrador autenticado, verificar el hash y probar instalación/actualización/rollback sobre un clon de laboratorio. No probar en producción. Abrir Releases → borrador v0.5.0-beta.1, revisar las notas y los tres archivos. Marcar pre-release y publicar manualmente solo tras la validación; conservar la versión como beta. La cuenta de usuario final no necesita token GHCR.
+
+## 5. Distribuir después de publicar
+
+Instalación nueva: descargar bootstrap del release, revisar y ejecutar de forma explícita en Ubuntu de laboratorio. `curl` y `unzip` deben estar disponibles.
+
+```bash
+curl -fL --proto '=https' --proto-redir '=https' https://github.com/networld/networld-vpn/releases/download/v0.5.0-beta.1/networld-vpn-0.5.0-beta.1.bootstrap.sh -o networld-vpn-bootstrap.sh
+less networld-vpn-bootstrap.sh
+sudo bash networld-vpn-bootstrap.sh 0.5.0-beta.1 install
+```
+
+Para actualizar 0.4 consultar [ACTUALIZACION.md](ACTUALIZACION.md). El ZIP de GitHub usa digests; el ZIP local sin manifiesto construye imágenes. En ambos casos revisar origen y conservar respaldos. El SHA-256 de un mismo repositorio y el digest de la imagen verifican integridad, no autentican independientemente al editor. Las imágenes base/dependencias no están totalmente fijadas por digest; firma independiente, attestations verificadas, SBOM, auditoría y pruebas ARM64/26.04 reales quedan pendientes.
+
+Fuentes oficiales: https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images ; https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry ; https://docs.docker.com/build/ci/github-actions/multi-platform/ ; https://docs.github.com/en/rest/releases/releases .
