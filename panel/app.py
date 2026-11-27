@@ -19,7 +19,7 @@ import releases
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.5.0-beta.1'
+VERSION='0.6.0-beta.1'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -67,7 +67,7 @@ templates=Jinja2Templates(directory=base/'templates')
 @app.middleware('http')
 async def headers(request,call_next):
     r=await call_next(request)
-    for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
+    for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
     return r
 
 # A single event-loop worker serializes mutations; the lock also guards reconciliation.
@@ -314,6 +314,11 @@ def update_channel():
         r=c.execute("SELECT value FROM settings WHERE key='update_channel'").fetchone()
     return r[0] if r and r[0] in ('stable','beta') else 'beta'
 
+@app.get('/help')
+def help_page(req:Request):
+    require(req)
+    return render(req,'help.html')
+
 @app.get('/updates')
 def updates(req:Request):
     require(req)
@@ -474,22 +479,27 @@ async def start_2fa(req:Request):
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
         if account.get(c)['totp'] or not verify_current(c,str(f.get('current',''))): flash(req,'No se pudo iniciar 2FA.','Could not start 2FA.'); return redirect('/settings')
-        c.execute('UPDATE account SET pending=?,pending_until=? WHERE id=1',(account.encrypt(account.new_secret()),int(time.time())+600))
-    req.session['setup_2fa']=True
+        pending=account.encrypt(account.new_secret())
+        c.execute('UPDATE account SET pending=?,pending_until=? WHERE id=1',(pending,int(time.time())+600))
+    req.session['setup_2fa']=account.digest(pending)
     return redirect('/settings/2fa')
+
+def setup_valid(req,a):
+    marker=req.session.get('setup_2fa')
+    return bool(isinstance(marker,str) and a['pending'] and not a['totp'] and a['pending_until']>time.time() and hmac.compare_digest(marker,account.digest(a['pending'])))
 
 @app.get('/settings/2fa')
 def setup_2fa(req:Request):
     require(req)
     with m.db() as c: a=account.get(c)
-    if not req.session.get('setup_2fa') or a['totp'] or not a['pending'] or a['pending_until']<=time.time(): return redirect('/settings')
+    if not setup_valid(req,a): return redirect('/settings')
     return render(req,'setup2fa.html',secret=account.decrypt(a['pending']),message=req.session.pop('message',''))
 
 @app.get('/settings/2fa/qr')
 def setup_qr(req:Request):
     require(req)
     with m.db() as c: a=account.get(c)
-    if not req.session.get('setup_2fa') or a['totp'] or not a['pending'] or a['pending_until']<=time.time(): raise HTTPException(404)
+    if not setup_valid(req,a): raise HTTPException(404)
     out=io.BytesIO(); qrcode.make(account.uri(account.decrypt(a['pending']),a['username'])).save(out,format='PNG'); return Response(out.getvalue(),media_type='image/png')
 
 @app.post('/settings/2fa/enable')
@@ -497,7 +507,7 @@ async def enable_2fa(req:Request):
     require(req); f=await checked(req)
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE'); a=account.get(c)
-        if not req.session.get('setup_2fa') or a['totp'] or not a['pending'] or a['pending_until']<=time.time(): return redirect('/settings')
+        if not setup_valid(req,a): return redirect('/settings')
         if not verify_current(c,str(f.get('current',''))): flash(req,'Contraseña incorrecta o demasiados intentos.','Invalid password or too many attempts.'); return redirect('/settings/2fa')
         step=account.match(account.decrypt(a['pending']),str(f.get('code','')))
         if step is None: account.failure(c); flash(req,'Código no válido.','Invalid code.'); return redirect('/settings/2fa')

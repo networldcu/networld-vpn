@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upgrade from 0.4.0-beta.1, preserving named volumes and .env.
+# Upgrade from 0.5.0-beta.1, preserving named volumes and .env.
 set -Eeuo pipefail
 umask 077
 [[ $EUID == 0 ]] || exit 1
@@ -8,7 +8,7 @@ flock -n 8 || { echo "Maintenance already running"; exit 1; }
 SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEST=/opt/networld-vpn
 [[ $EUID == 0 && $SRC != "$DEST" && -f $DEST/.env && -f $SRC/VERSION ]] || { echo 'Run as root from extracted kit, with existing installation'; exit 1; }
-[[ $(cat "$DEST/VERSION") == 0.4.0-beta.1 && $(cat "$SRC/VERSION") == 0.5.0-beta.1 ]] || { echo 'Unsupported upgrade path'; exit 1; }
+[[ $(cat "$DEST/VERSION") == 0.5.0-beta.1 && $(cat "$SRC/VERSION") == 0.6.0-beta.1 ]] || { echo 'Unsupported upgrade path'; exit 1; }
 [[ ! -e $SRC/.env ]] || { echo 'Kit must not contain .env'; exit 1; }
 cd "$DEST"
 [[ $(docker compose ps --status running -q agent | wc -l) == 1 && $(docker compose ps --status running -q panel | wc -l) == 1 ]] || { echo 'Agent and panel must be running'; exit 1; }

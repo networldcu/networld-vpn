@@ -1,3 +1,10 @@
+# 0.6.0-beta.1
+
+- Oracle Mobile Authenticator como opción recomendada, guía bilingüe de TOTP y parámetros manuales.
+- Espaciado de controles, alineación de acciones, ayuda integrada y protección del refresco al modificar filtros.
+- Vinculación de la activación TOTP a la solicitud original, cabecera Permissions-Policy, migración desde 0.5.0-beta.1 y namespace oficial networldcu.
+- 35 pruebas Python aprobadas; comprobación Chromium de Configuración y 2FA a 1366/390 px. Auditoría integral y pruebas Docker reales pendientes.
+
 # 0.5.0-beta.1
 
 - GitHub Actions: build and push panel and agent for AMD64/ARM64, package digest-pinned release ZIP, SHA-256 and bootstrap; draft prerelease for manual approval.

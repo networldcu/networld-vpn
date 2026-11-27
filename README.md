@@ -1,4 +1,4 @@
-# NETWORLD VPN · 0.5.0-beta.1
+# NETWORLD VPN · 0.6.0-beta.1
 
 Self-hosted, free and open-source WireGuard administration. Un servidor por panel; interfaz en español e inglés. GPL-3.0-only.
 
@@ -9,14 +9,14 @@ Self-hosted, free and open-source WireGuard administration. Un servidor por pane
 Descarga el kit completo, descomprímelo en un Ubuntu de laboratorio y revisa `install.sh` antes de ejecutarlo como administrador. El script solicita dominio, endpoint, red, DNS, idioma y proxy; crea `/opt/networld-vpn`, descarga imágenes por digest si el kit tiene manifiesto de release, o las construye localmente, y solicita la contraseña de administración. No instala clientes ni modifica sus ajustes. Para Docker ya instalado utiliza la instalación existente.
 
 ```sh
-unzip networld-vpn-0.5.0-beta.1.zip
-cd networld-vpn-0.5.0-beta.1
+unzip networld-vpn-0.6.0-beta.1.zip
+cd networld-vpn-0.6.0-beta.1
 sudo bash install.sh
 ```
 
 Read [installation and maintenance (ES)](docs/INSTALACION.md), [English quickstart](docs/ENGLISH.md), [architecture](docs/ARQUITECTURA.md), [release notes](CHANGELOG.md), [security](SECURITY.md) and [test plan](docs/PRUEBAS.md).
 
-Official repository planned: `https://github.com/networldcu/networld-vpn`. It has not been published or verified. `bootstrap.sh` requires a published tag and matching release assets. No hosted dependency on NETWORLD; the link in the footer is attribution only. Build uses public base images and package repositories. No CDN in the panel.
+Official repository: `https://github.com/networldcu/networld-vpn`. `bootstrap.sh` requires a published tag and matching release assets. No hosted dependency on NETWORLD; the link in the footer is attribution only. Build uses public base images and package repositories. No CDN in the panel.
 
 ## Features in this beta
 
@@ -24,7 +24,7 @@ Admin authentication, peer create/edit/suspend/reactivate/delete/key rotation, Q
 
 ## Actualización / Upgrade
 
-For an existing 0.4.0-beta.1 deployment, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
+For an existing 0.5.0-beta.1 deployment, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
 
 See [quota behavior and limitations](docs/CUOTAS.md).
 
@@ -35,3 +35,7 @@ Username/email + password, TOTP with hashed single-use recovery codes, revocable
 ## 0.5 distribution / Distribución
 
 [Publicación en GitHub y GHCR](docs/GITHUB.md) · [Upgrade/rollback](docs/ACTUALIZACION.md). Public release workflow builds AMD64/ARM64 images and creates a draft release. Local source ZIP builds locally; the published ZIP pins images by digest. Updates page discovers public beta/stable releases, with explicit console-only install. No GitHub publication performed; real Docker, ARM64 and GHCR tests pending.
+
+## 0.6 beta
+
+[Review and limitations](docs/REVISION-06.md) · [Publish into the existing repository](docs/PUBLICAR-06.md) · [Upgrade from 0.5.0-beta.1](docs/ACTUALIZACION.md).
