@@ -157,6 +157,10 @@ class Handler(socketserver.StreamRequestHandler):
                 ledger.record(stats()['peers']); quotas.set(req['pid'],req['policy'],identities(desired['identities'])); result=enforce(False)
             elif isinstance(req,dict) and set(req)=={'op','pid'} and req['op']=='quota_reset':
                 ledger.record(stats()['peers']); quotas.reset(req['pid'],identities(desired['identities'])); result=enforce(False)
+            elif isinstance(req,dict) and set(req)=={'op','pid','kind','amount'} and req['op']=='quota_bonus':
+                ledger.record(stats()['peers']); quotas.bonus(req['pid'],req['kind'],req['amount'],identities(desired['identities'])); result=enforce(False)
+            elif isinstance(req,dict) and set(req)=={'op','pid'} and req['op']=='quota_renew':
+                ledger.record(stats()['peers']); quotas.renew(req['pid'],identities(desired['identities'])); result=enforce(False)
             else: raise ValueError('invalid operation')
             out={'ok':True,'result':result}
         except Exception as exc:

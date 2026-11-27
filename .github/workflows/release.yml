@@ -25,6 +25,7 @@ jobs:
           version=$(cat VERSION)
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
           test "$GITHUB_REF_NAME" = "v$version"
+          python -c 'import json,pathlib; m=json.load(open("upgrade-compatibility.json")); assert m["target"]==pathlib.Path("VERSION").read_text().strip()'
           pip install -r panel/requirements.txt pytest httpx
           python -m pytest -q tests
           find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
@@ -103,4 +104,6 @@ jobs:
           name=networld-vpn-$version
           args=()
           if [[ $version == *-beta.* ]]; then args+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          cp CHANGELOG.md /tmp/nwv-release-notes.md
+          printf '\nNWV_UPGRADE_COMPATIBILITY: %s\n' "$(python -c 'import json; print(json.dumps(json.load(open("upgrade-compatibility.json")),separators=(",",":")))')" >> /tmp/nwv-release-notes.md
+          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file /tmp/nwv-release-notes.md

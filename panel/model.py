@@ -79,3 +79,27 @@ def config(peer, server_public):
     if peer['mtu']: lines.append(f"MTU = {peer['mtu']}")
     lines+=['','[Peer]',f'PublicKey = {server_public}',f'Endpoint = {ENDPOINT}:{PORT}',f"AllowedIPs = {peer['routes']}",f"PersistentKeepalive = {peer['keepalive']}"]
     return '\n'.join(lines)+'\n'
+
+
+def quota_thresholds(c=None):
+    if c is None:
+        with db() as conn: return quota_thresholds(conn)
+    values=dict(c.execute("SELECT key,value FROM settings WHERE key IN ('quota_warning','quota_critical')"))
+    try: warning,critical=int(values.get('quota_warning',80)),int(values.get('quota_critical',90))
+    except ValueError: return 80,90
+    return (warning,critical) if 1<=warning<critical<=99 else (80,90)
+
+def portal_config():
+    with db() as c:
+        return {k.removeprefix('portal_'):v for k,v in c.execute("SELECT key,value FROM settings WHERE key IN ('portal_name','portal_support','portal_message')") if k!='portal_support' or valid_support(v)}
+
+def valid_support(value):
+    from urllib.parse import urlsplit
+    if not value: return True
+    if len(value)>500 or any(ch.isspace() or ord(ch)<32 or ch=='\\' for ch in value): return False
+    try:
+        u=urlsplit(value)
+        if u.scheme=='https': return bool(u.hostname and not u.username and not u.password)
+        if u.scheme=='mailto': return bool(not u.netloc and not u.query and not u.fragment and re.fullmatch(r'[^@<>]+@[^@<>]+\.[^@<>]+',u.path))
+    except ValueError: pass
+    return False

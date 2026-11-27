@@ -21,7 +21,7 @@ import events as event_meta
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.6.0-beta.5'
+VERSION='0.6.0-beta.6'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -123,7 +123,7 @@ def require(req):
     if not auth(req): raise HTTPException(401,'Authentication required')
 
 async def checked(req):
-    form=await req.form(max_fields=30,max_files=0)
+    form=await req.form(max_fields=110 if req.url.path=='/profiles/bulk' else 30,max_files=0)
     if not hmac.compare_digest(str(form.get('csrf','')),csrf(req)): raise HTTPException(403,'Invalid CSRF token')
     return form
 
@@ -211,7 +211,7 @@ async def logout(req:Request):
         if req.session.get('admin')==1: audit(c,'logout')
     req.session.clear(); return redirect('/login')
 
-def quota_display(q, confirmed):
+def quota_display(q, confirmed, thresholds=None):
     """Presentation only. Choose the limiting direction, never sum overlapping limits."""
     if not confirmed: return {'status':'unknown','percent':None,'limits':[],'next':None}
     q=q or {}
@@ -219,21 +219,22 @@ def quota_display(q, confirmed):
     limits=[{'kind':kind,'used':used,'limit':limit,'percent':100*used/limit,'remaining':max(0,limit-used)} for kind,used,limit in [('down',d,q.get('down',0)),('up',u,q.get('up',0)),('total',u+d,q.get('total',0))] if limit>0]
     if not limits: return {'status':'unlimited','percent':None,'limits':[],'next':None}
     worst=max(limits,key=lambda item:item['percent']); percent=worst['percent']
-    status='exhausted' if q.get('blocked') or percent>=100 else 'critical' if percent>=90 else 'warning' if percent>=80 else 'normal'
+    warning,critical=thresholds or m.quota_thresholds()
+    status='exhausted' if q.get('blocked') or percent>=100 else 'critical' if percent>=critical else 'warning' if percent>=warning else 'normal'
     return {'status':status,'percent':percent,'limits':limits,'worst':worst,'next':q.get('next'),'zone':q.get('zone','UTC')}
 
 def quota_overview(rows, policies, confirmed, now):
     counts={k:0 for k in ('normal','warning','critical','exhausted','unlimited','unknown')}
-    ranked=[]; renewals=[]
+    ranked=[]; renewals=[]; thresholds=m.quota_thresholds()
     for p in rows:
-        v=quota_display(policies.get(str(p['id'])),confirmed)
+        v=quota_display(policies.get(str(p['id'])),confirmed,thresholds)
         p['quota_view']=v; counts[v['status']]+=1
         if v['percent'] is not None:
             ranked.append(p)
             if v['next'] and v['next']>now: renewals.append(p)
     ranked.sort(key=lambda p:(-p['quota_view']['percent'],p['name'].casefold(),p['id']))
     renewals.sort(key=lambda p:(p['quota_view']['next'],p['id']))
-    return dict(counts=counts,ranked=ranked[:8],renewals=renewals[:5],confirmed=confirmed,assigned=sum(counts[k] for k in ('normal','warning','critical','exhausted')))
+    return dict(thresholds=thresholds,counts=counts,ranked=ranked[:8],renewals=renewals[:5],confirmed=confirmed,assigned=sum(counts[k] for k in ('normal','warning','critical','exhausted')))
 
 @app.get('/')
 @app.get('/peers')
@@ -354,7 +355,7 @@ def portal_render(req,name,**kw):
     # Independent UI; no admin session or navigation is used by the portal.
     lang=kw.pop('lang',req.cookies.get('nwv_portal_lang',os.getenv('DEFAULT_LANG','es')))
     lang='en' if lang=='en' else 'es'
-    r=templates.TemplateResponse(request=req,name=name,context={'version':VERSION,'lang':lang,'t':lambda es,en:en if lang=='en' else es,'csrf':csrf_value,**kw})
+    r=templates.TemplateResponse(request=req,name=name,context={'version':VERSION,'lang':lang,'t':lambda es,en:en if lang=='en' else es,'csrf':csrf_value,'portal_config':m.portal_config(),**kw})
     r.set_cookie(portal.CSRF,csrf_value,secure=True,httponly=True,samesite='strict',path='/',max_age=portal.TTL)
     return r
 
@@ -618,7 +619,19 @@ def settings(req:Request):
     require(req)
     with m.db() as c:
         a=dict(account.get(c)); sessions=c.execute('SELECT token,created,expires FROM admin_sessions WHERE expires>? ORDER BY created DESC',(int(time.time()),)).fetchall(); remaining=c.execute('SELECT count(*) FROM recovery_codes').fetchone()[0]
-    return render(req,'settings.html',zone=zone_name(),zone_mode=zone_mode(),host_zone=host_zone(),zones=sorted(available_timezones()),account=a,sessions=sessions,remaining=remaining,current_session=account.digest(req.session['sid']),fmt=format_time,message=req.session.pop('message',''))
+    return render(req,'settings.html',portal_config=m.portal_config(),thresholds=m.quota_thresholds(),zone=zone_name(),zone_mode=zone_mode(),host_zone=host_zone(),zones=sorted(available_timezones()),account=a,sessions=sessions,remaining=remaining,current_session=account.digest(req.session['sid']),fmt=format_time,message=req.session.pop('message',''))
+
+@app.post('/settings/service')
+async def service_settings(req:Request):
+    require(req); f=await checked(req)
+    name=str(f.get('name','')).strip(); support=str(f.get('support','')).strip(); message=str(f.get('message','')).strip()
+    try:
+        warning=int(f.get('warning',80)); critical=int(f.get('critical',90))
+        if not 1<=warning<critical<=99 or len(name)>80 or len(message)>1000 or not m.valid_support(support): raise ValueError()
+    except ValueError: raise HTTPException(400,'Invalid service settings')
+    with m.db() as c:
+        c.executemany('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[('portal_name',name),('portal_support',support),('portal_message',message),('quota_warning',str(warning)),('quota_critical',str(critical))]); audit(c,'service_settings')
+    return redirect('/settings')
 
 @app.post('/settings/zone')
 async def change_zone(req:Request):
@@ -752,19 +765,21 @@ async def quota_page(req:Request,status:str=""):
     with m.db() as c: rows=[dict(r) for r in c.execute('SELECT p.id,p.name,p.enabled,p.expires,q.name AS profile_name FROM peers p LEFT JOIN quota_profiles q ON q.id=p.profile_id ORDER BY p.name')]
     try: data=await asyncio.to_thread(call,'quotas'); policies=data['policies']; events=data['events']; available=True
     except (OSError,ValueError,RuntimeError,KeyError): policies={}; events=[]; available=False
+    thresholds=m.quota_thresholds()
     for r in rows:
         r['q']=policies.get(str(r['id']),{}); r['expired']=bool(r['expires'] and r['expires']<=time.time())
-        r['quota_view']=quota_display(r['q'],available)
+        r['quota_view']=quota_display(r['q'],available,thresholds)
     if status in ('normal','warning','critical','exhausted','unlimited','unknown','assigned','near'):
         wanted={'normal','warning','critical','exhausted'} if status=='assigned' else {'warning','critical'} if status=='near' else {status}
         rows=[r for r in rows if r['quota_view']['status'] in wanted]
-    return render(req,'quotas.html',rows=rows,status=status,profiles=profiles(),events=events,available=available,human=human,zone=zone_name(),fmt=format_time,message=req.session.pop('message',''))
+    return render(req,'quotas.html',thresholds=thresholds,all_peers=rows,rows=rows,status=status,profiles=profiles(),events=events,available=available,human=human,zone=zone_name(),fmt=format_time,message=req.session.pop('message',''))
 
 @app.get('/quotas/{pid}/edit')
 async def quota_edit(req:Request,pid:int):
     require(req); p=peer(pid)
     try: q=(await asyncio.to_thread(call,'quotas'))['policies'].get(str(pid),{})
     except (OSError,ValueError,RuntimeError,KeyError): raise HTTPException(503,'Agent unavailable')
+    q=dict(q); q.update(q.get('base_limits',{}))
     return render(req,'quota_edit.html',p=p,q=q,profiles=profiles(),zone=zone_name(),custom_date=datetime.fromtimestamp(q['custom'],ZoneInfo(q['zone'])).strftime('%Y-%m-%dT%H:%M') if q.get('custom') else '',message=req.session.pop('message',''))
 
 @app.post('/quotas/{pid}/save')
@@ -795,6 +810,45 @@ async def quota_reset(req:Request,pid:int):
             with m.db() as c: audit(c,'quota_reset',pid)
         flash(req,'Consumo del período restablecido.','Period usage reset.')
     except (OSError,ValueError,RuntimeError): flash(req,'No se confirmó el cambio.','Change not confirmed.')
+    return redirect('/quotas')
+
+@app.post('/quotas/{pid}/extra')
+async def quota_extra(req:Request,pid:int):
+    require(req); f=await checked(req); peer(pid)
+    if f.get('confirm')!='yes': raise HTTPException(400,'Confirmation required')
+    op=f.get('action')
+    try:
+        async with lock:
+            if op=='bonus':
+                kind=str(f.get('kind','')); amount=decimal.Decimal(str(f.get('amount','')))*1048576
+                if kind not in ('up','down','total') or not amount.is_finite() or not 0<amount<=10**15 or amount!=amount.to_integral_value(): raise ValueError()
+                await asyncio.to_thread(call,'quota_bonus',pid=pid,kind=kind,amount=int(amount)); detail=f'{kind}: +{int(amount)} B'
+            elif op=='renew':
+                await asyncio.to_thread(call,'quota_renew',pid=pid); detail=''
+            else: raise ValueError()
+            with m.db() as c: audit(c,'quota_bonus' if op=='bonus' else 'quota_renew_early',pid,detail=detail)
+        flash(req,'Operación confirmada.','Operation confirmed.')
+    except (ValueError,decimal.InvalidOperation,OSError,RuntimeError,KeyError): flash(req,'No se confirmó la operación; comprueba el estado antes de repetir.','Operation not confirmed; check state before retrying.')
+    return redirect('/quotas')
+
+@app.post('/profiles/bulk')
+async def bulk_profile(req:Request):
+    require(req); f=await checked(req)
+    if f.get('confirm')!='yes': raise HTTPException(400,'Confirmation required')
+    try:
+        ids=set(int(x) for x in f.getlist('peer_ids')); profile=int(f.get('profile',''))
+        if not 1<=len(ids)<=100: raise ValueError()
+    except (ValueError,TypeError): raise HTTPException(400,'Invalid selection')
+    async with lock:
+        with m.db() as c:
+            c.execute('BEGIN IMMEDIATE')
+            if not c.execute('SELECT 1 FROM quota_profiles WHERE id=?',(profile,)).fetchone(): raise HTTPException(400,'Unknown profile')
+            existing={r[0] for r in c.execute('SELECT id FROM peers')}
+            if not ids<=existing: raise HTTPException(400,'Unknown peer')
+            for pid in sorted(ids):
+                c.execute('UPDATE peers SET profile_id=? WHERE id=?',(profile,pid)); audit(c,'quota_policy',pid,detail=f'profile #{profile} (bulk)')
+        try: await asyncio.to_thread(sync); flash(req,'Perfil aplicado a la selección.','Profile applied to selection.')
+        except (OSError,ValueError,RuntimeError,KeyError): flash(req,'Asignaciones guardadas; sincronización pendiente.','Assignments saved; synchronization pending.')
     return redirect('/quotas')
 
 @app.post('/profiles/save')

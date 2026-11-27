@@ -1,4 +1,4 @@
-# NETWORLD VPN · 0.6.0-beta.5
+# NETWORLD VPN · 0.6.0-beta.6
 
 Self-hosted, free and open-source WireGuard administration. Un servidor por panel; interfaz en español e inglés. GPL-3.0-only.
 
@@ -9,8 +9,8 @@ Self-hosted, free and open-source WireGuard administration. Un servidor por pane
 Descarga el kit completo, descomprímelo en un Ubuntu de laboratorio y revisa `install.sh` antes de ejecutarlo como administrador. El script solicita dominio, endpoint, red, DNS, idioma y proxy; crea `/opt/networld-vpn`, descarga imágenes por digest si el kit tiene manifiesto de release, o las construye localmente, y solicita la contraseña de administración. No instala clientes ni modifica sus ajustes. Para Docker ya instalado utiliza la instalación existente.
 
 ```sh
-unzip networld-vpn-0.6.0-beta.5.zip
-cd networld-vpn-0.6.0-beta.5
+unzip networld-vpn-0.6.0-beta.6.zip
+cd networld-vpn-0.6.0-beta.6
 sudo bash install.sh
 ```
 
@@ -24,7 +24,7 @@ Admin authentication, peer create/edit/suspend/reactivate/delete/key rotation, Q
 
 ## Actualización / Upgrade
 
-For an existing 0.6.0-beta.4 deployment, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
+For an existing deployment listed in `upgrade-compatibility.json`, use `sudo bash upgrade.sh` from the extracted new kit, not `install.sh`. Read [the full upgrade and rollback guide](docs/ACTUALIZACION.md). This beta records WireGuard bytes in UTC hour buckets; historical data is preserved. Abrupt shutdown can lose unsampled traffic.
 
 See [quota behavior and limitations](docs/CUOTAS.md).
 
@@ -38,7 +38,7 @@ Username/email + password, TOTP with hashed single-use recovery codes, revocable
 
 ## 0.6 beta
 
-[Review and limitations](docs/REVISION-06.md) · [Publish into the existing repository](docs/PUBLICAR-06.md) · [Upgrade from 0.6.0-beta.4](docs/ACTUALIZACION.md).
+[Review and limitations](docs/REVISION-06.md) · [Publish into the existing repository](docs/PUBLICAR-06.md) · [Cumulative upgrade](docs/ACTUALIZACION.md).
 
 ## 0.6.0-beta.2 — HTTPS and shared Docker
 
@@ -55,3 +55,7 @@ Independent agent rate samples, unrounded current counters, persistent handshake
 ## 0.6.0-beta.5 — Quota-first dashboard and official branding
 
 Official NETWORLD mark supplied by the project owner, versioned PNG and multi-size ICO; dashboard quota counts, highest utilization, distribution and renewals, read-only snapshot, clickable filters and secondary collapsible live traffic. Portal highlights remaining quota and warnings. Enforcement, renewal, database schema, authentication, and portal session isolation unchanged. Warning at 80%, critical at 90% (presentation), exhausted at 100% or agent blocked. For simultaneous limits the largest utilization is shown; no summation of overlapping quotas. [Upgrade](docs/ACTUALIZACION.md) · [Review](docs/REVISION-06.md).
+
+## 0.6.0-beta.6 — Cumulative upgrades and quota administration
+
+Direct additive schema upgrade from 0.4.0-beta.1, 0.5.0-beta.1 and 0.6.0-beta.1–5; source/target manifest, pre-upgrade validated cold backup, exact-origin rollback and compatibility metadata in release notes. Configurable warning/critical thresholds, temporary direction-specific quota bonuses, early calendar-period renewal and bulk profile assignment; portal service name, support link, message and 15-second refresh. The original quota enforcement remains sample-based. Cold restores validate archives and SQLite integrity and save the current data before replacing it. See [upgrade](docs/ACTUALIZACION.md), [quotas](docs/CUOTAS.md), [portal](docs/PORTAL.md), [review](docs/REVISION-06.md). Real Docker migration and rollback require lab validation.

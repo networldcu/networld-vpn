@@ -26,10 +26,10 @@ def test_live_data_changes_and_offline(client):
         assert 'data-agent-online="0"' in r.text and 'data-history-online="0"' in r.text
 
 def test_dashboard_script_and_favicon(client):
-    r=client.get('/login'); assert 'rel="icon"' in r.text and 'favicon.ico?v=0.6.0-beta.5' in r.text
+    r=client.get('/login'); assert 'rel="icon"' in r.text and 'favicon.ico?v=0.6.0-beta.6' in r.text
     assert client.get('/static/mark.svg').status_code==200
     login(client); r=client.get('/')
-    assert 'dashboard-live.js?v=0.6.0-beta.5' in r.text and '/static/refresh.js' not in r.text
+    assert 'dashboard-live.js?v=0.6.0-beta.6' in r.text and '/static/refresh.js' not in r.text
     assert 'live-toggle' in r.text and 'live-status' in r.text
     assert '/static/refresh.js' in client.get('/statistics').text
     assert '/static/refresh.js' in client.get('/peers').text

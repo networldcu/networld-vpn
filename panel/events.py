@@ -1,5 +1,12 @@
 """Bilingual event metadata, stable codes for CSV and filters."""
 LABELS={
+ 'quota_bonus':('quota','info','Bonificación asignada','Bonus granted'),
+ 'quota_renew_early':('quota','info','Renovación anticipada solicitada','Early renewal requested'),
+ 'quota_event_renew_early':('quota','info','Renovación anticipada aplicada','Early renewal applied'),
+ 'quota_event_bonus_up':('quota','info','Bonificación de subida','Upload bonus'),
+ 'quota_event_bonus_down':('quota','info','Bonificación de descarga','Download bonus'),
+ 'quota_event_bonus_total':('quota','info','Bonificación combinada','Combined bonus'),
+ 'service_settings':('system','info','Configuración del servicio modificada','Service settings changed'),
  'login':('security','info','Inicio de sesión administrativo','Administrator signed in'),
  'login_2fa':('security','info','Inicio de sesión administrativo con 2FA','Administrator signed in with 2FA'),
  'login_failed':('security','warning','Credenciales administrativas rechazadas','Administrator credentials rejected'),

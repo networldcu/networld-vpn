@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Upgrade from 0.6.0-beta.4, preserving named volumes and .env.
+# Cumulative upgrade from explicitly supported schemas; preserve named volumes and .env.
 set -Eeuo pipefail
 umask 077
 [[ $EUID == 0 ]] || exit 1
@@ -8,7 +8,9 @@ flock -n 8 || { echo "Maintenance already running"; exit 1; }
 SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEST=/opt/networld-vpn
 [[ $EUID == 0 && $SRC != "$DEST" && -f $DEST/.env && -f $SRC/VERSION ]] || { echo 'Run as root from extracted kit, with existing installation'; exit 1; }
-[[ $(cat "$DEST/VERSION") == 0.6.0-beta.4 && $(cat "$SRC/VERSION") == 0.6.0-beta.5 ]] || { echo 'Unsupported upgrade path'; exit 1; }
+OLD=$(cat "$DEST/VERSION"); NEW=$(cat "$SRC/VERSION")
+python3 "$SRC/scripts/upgrade-path.py" "$SRC/upgrade-compatibility.json" "$OLD" "$NEW"
+printf 'Upgrade path: %s -> %s (additive SQLite migrations)\n' "$OLD" "$NEW"
 [[ ! -e $SRC/.env ]] || { echo 'Kit must not contain .env'; exit 1; }
 cd "$DEST"
 [[ $(docker compose ps --status running -q agent | wc -l) == 1 && $(docker compose ps --status running -q panel | wc -l) == 1 ]] || { echo 'Agent and panel must be running'; exit 1; }
@@ -25,9 +27,13 @@ for svc in agent panel; do
   docker image tag "$id" "networld-vpn-$svc:rollback-$STAMP"
 done
 printf '%s\n' "$STAMP" > "$BACKUP/stamp"
+cp "$SRC/upgrade-compatibility.json" "$BACKUP/upgrade-compatibility.json"
+printf '%s\n' "$OLD" > "$BACKUP/source-version"
+printf '%s\n' "$NEW" > "$BACKUP/target-version"
 docker pull alpine:3.22
 cp -a "$SRC"/. "$STAGE"/
 cp -p .env "$STAGE/.env"
+if [[ -f upgrade-history.tsv ]]; then cp -p upgrade-history.tsv "$STAGE/"; fi
 for dir in tls-private tls-trust; do if [[ -d $DEST/$dir ]]; then cp -a "$DEST/$dir" "$STAGE/"; fi; done
 sed -i '/^NWV_HOST_ZONE=/d' "$STAGE/.env"
 printf 'NWV_HOST_ZONE=%s\n' "$(bash "$STAGE/scripts/host-zone.sh")" >> "$STAGE/.env"
@@ -43,6 +49,7 @@ for vol in panel-data agent-data; do
   tar -tzf "$BACKUP/$vol.tar.gz" >/dev/null
 done
 # Preserve Caddy volumes, socket volume and all previous environment settings.
+python3 "$SRC/scripts/validate-backup.py" "$BACKUP/panel-data.tar.gz" "$BACKUP/agent-data.tar.gz"
 touch "$BACKUP/complete"
 # Use same Compose project name, not a new stack. Keep previous code in backup.
 mv "$DEST" "$BACKUP/previous"
@@ -50,4 +57,5 @@ mv "$STAGE" "$DEST"
 cd "$DEST"
 docker compose up -d --no-build --wait --wait-timeout 120
 bash scripts/verify.sh
+printf '%s\t%s\t%s\t%s\n' "$STAMP" "$OLD" "$NEW" "$BACKUP" >> upgrade-history.tsv
 printf '\nNETWORLD VPN %s\nBackup: %s\nRollback: bash %s/scripts/rollback.sh %s\n' "$(cat VERSION)" "$BACKUP" "$DEST" "$BACKUP"

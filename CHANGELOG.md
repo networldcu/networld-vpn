@@ -1,3 +1,10 @@
+## 0.6.0-beta.6
+
+- Actualización acumulativa declarada desde 0.4.0-beta.1, 0.5.0-beta.1 y 0.6.0-beta.1–5; copia fría validada, rollback al origen real, historial de actualización y compatibilidad publicada en notas.
+- Bonos de cuota por período, renovación anticipada de calendario, selección masiva de perfiles y umbrales configurables.
+- Nombre de servicio, mensaje y soporte del portal; actualización automática cada 15 s.
+- Validación de archivos y SQLite antes de restaurar y copia de recuperación del estado previo. Sin auditoría integral ni prueba real de Docker en el entorno de desarrollo.
+
 ## 0.6.0-beta.5
 
 - Official NETWORLD branding on admin, login and portal; transparent PNG and multi-resolution ICO; cache versioning and explicit Caddy static paths.

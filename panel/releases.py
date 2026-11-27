@@ -10,6 +10,17 @@ def version_key(value):
     a,b,c,d=m.groups()
     return (int(a),int(b),int(c),d is None,int(d or 0))
 
+def compatibility(body, target, installed):
+    # Machine-readable manifest embedded in release notes by official workflow.
+    if not isinstance(body,str): return None
+    matches=re.findall(r'^NWV_UPGRADE_COMPATIBILITY: (\{[^\r\n]{1,2000}\})$',body,re.M)
+    if len(matches)!=1: return None
+    try:
+        data=json.loads(matches[0]); sources=data['sources']
+        if data['target']!=target or not isinstance(sources,list) or len(sources)>100 or any(not isinstance(x,str) or version_key(x) is None or x.startswith('v') or version_key(x)>=version_key(target) for x in sources): return None
+        return installed in sources
+    except (ValueError,TypeError,KeyError): return None
+
 def select_release(items,installed,channel):
     current=version_key(installed)
     if current is None or channel not in ('stable','beta') or not isinstance(items,list): raise ValueError('Invalid release data')
@@ -25,7 +36,7 @@ def select_release(items,installed,channel):
         if not isinstance(assets,list): continue
         names={a.get('name') for a in assets if isinstance(a,dict) and isinstance(a.get('name'),str)}
         if not {name,name+'.sha256'}<=names: continue
-        candidates.append((key,{'version':v,'beta':beta,'url':'https://github.com/'+REPO+'/releases/tag/'+tag}))
+        candidates.append((key,{'version':v,'beta':beta,'url':'https://github.com/'+REPO+'/releases/tag/'+tag,'compatible':compatibility(r.get('body'),v,installed)}))
     return max(candidates,key=lambda x:x[0])[1] if candidates else None
 
 def check(installed,channel):

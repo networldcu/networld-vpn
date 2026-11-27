@@ -48,3 +48,7 @@ In Peers → Portal, confirm and issue a unique access key; copy it once and del
 ## 0.6.0-beta.5
 
 El portal muestra el isotipo oficial NETWORLD, favicon, consumo relativo a cada límite y transferencia restante con avisos visuales. Los límites independientes y combinados no se suman. Los recursos estáticos adicionales `/static/mark.png` y `/static/favicon.ico` están incluidos en la lista de rutas permitidas del portal Caddy; no se amplía el acceso a administración.
+
+## 0.6.0-beta.6
+
+En Configuración → Servicio VPN y portal personalizar el nombre comercial, mensaje y enlace de soporte HTTPS o mailto (por ejemplo un enlace HTTPS de WhatsApp o Telegram proporcionado por el administrador). Los textos se escapan; no se permite HTML. La marca NETWORLD permanece. El contenido autenticado consulta cada 15 segundos mientras la pestaña está visible, sin recargar toda la página; si falla, indica que los datos no se actualizaron. Al revocar la sesión, una consulta exitosa devuelve el login y retira el contenido. Los bonos activos aparecen junto a las cuotas y los eventos; el historial no contiene importes de bonos históricos si solo están disponibles en auditoría administrativa. No se modifican ACL ni claves existentes.

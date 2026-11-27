@@ -50,12 +50,13 @@ def observe(agent,cert,backup=None):
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
         current['agent_down:0']=('agent_down','Agente / Agent',agent is None)
+        warning,_=m.quota_thresholds(c)
         for p in c.execute('SELECT id,name,expires FROM peers'):
             pid=str(p['id']); name=p['name']; e=p['expires']
             current['expiry_soon:'+pid]=('expiry_soon',name,bool(e and now<e<=now+7*86400)); current['expired:'+pid]=('expired',name,bool(e and e<=now))
             if agent is not None:
                 q=agent.get('policies',{}).get(pid,{})
-                current['quota_warning:'+pid]=('quota_warning',name,bool(q.get('warning') and not q.get('blocked'))); current['quota_blocked:'+pid]=('quota_blocked',name,bool(q.get('blocked')))
+                current['quota_warning:'+pid]=('quota_warning',name,bool((any(q.get(k,0)>0 and used*100>=q[k]*warning for k,used in [('up',q.get('used_up',0)),('down',q.get('used_down',0)),('total',q.get('used_up',0)+q.get('used_down',0))]) if 'used_up' in q and 'used_down' in q else q.get('warning')) and not q.get('blocked'))); current['quota_blocked:'+pid]=('quota_blocked',name,bool(q.get('blocked')))
         if cert is not None: current['certificate:0']=('certificate','HTTPS',not cert.get('ok') or cert.get('days',0)<=14)
         if backup is not None: current['backup_failed:0']=('backup_failed','Backup',backup.get('status')=='failed')
         for key,(kind,subject,active) in current.items():
@@ -73,7 +74,7 @@ def observe(agent,cert,backup=None):
             events=agent.get('events',[])
             seeded=c.execute("SELECT 1 FROM notice_state WHERE key='quota_events_seeded'").fetchone()
             for e in events:
-                if len(e)!=5 or e[2]!='renew': continue
+                if len(e)!=5 or e[2] not in ('renew','renew_early'): continue
                 key='renew:'+account.digest(json.dumps(e)); seen=c.execute('SELECT 1 FROM notice_state WHERE key=?',(key,)).fetchone()
                 if not seen:
                     if seeded: emit(c,'quota_renewed',f'Peer #{e[0]}')

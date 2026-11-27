@@ -13,3 +13,5 @@ release-images.json
 
 /tls-private/
 /tls-trust/
+
+/upgrade-history.tsv
