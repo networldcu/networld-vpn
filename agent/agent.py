@@ -130,7 +130,7 @@ class Handler(socketserver.StreamRequestHandler):
             line=self.rfile.readline(1048577)
             if not line or len(line)>1048576: raise ValueError('request too large')
             req=json.loads(line)
-            if req=={'op':'stats'}: result={**stats(),'telemetry':telemetry.snapshot}
+            if req=={'op':'stats'}: result={**stats(),'telemetry':telemetry.snapshot,'quota_snapshot':quota_snapshot}
             elif req=={'op':'audit_events'}:
                 result={'events':quotas.events()}
             elif isinstance(req,dict) and set(req)=={'op','pid'} and req['op']=='peer_view':

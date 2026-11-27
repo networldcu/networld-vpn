@@ -21,7 +21,7 @@ import events as event_meta
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.6.0-beta.4'
+VERSION='0.6.0-beta.5'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -211,6 +211,30 @@ async def logout(req:Request):
         if req.session.get('admin')==1: audit(c,'logout')
     req.session.clear(); return redirect('/login')
 
+def quota_display(q, confirmed):
+    """Presentation only. Choose the limiting direction, never sum overlapping limits."""
+    if not confirmed: return {'status':'unknown','percent':None,'limits':[],'next':None}
+    q=q or {}
+    u,d=q.get('used_up',0),q.get('used_down',0)
+    limits=[{'kind':kind,'used':used,'limit':limit,'percent':100*used/limit,'remaining':max(0,limit-used)} for kind,used,limit in [('down',d,q.get('down',0)),('up',u,q.get('up',0)),('total',u+d,q.get('total',0))] if limit>0]
+    if not limits: return {'status':'unlimited','percent':None,'limits':[],'next':None}
+    worst=max(limits,key=lambda item:item['percent']); percent=worst['percent']
+    status='exhausted' if q.get('blocked') or percent>=100 else 'critical' if percent>=90 else 'warning' if percent>=80 else 'normal'
+    return {'status':status,'percent':percent,'limits':limits,'worst':worst,'next':q.get('next'),'zone':q.get('zone','UTC')}
+
+def quota_overview(rows, policies, confirmed, now):
+    counts={k:0 for k in ('normal','warning','critical','exhausted','unlimited','unknown')}
+    ranked=[]; renewals=[]
+    for p in rows:
+        v=quota_display(policies.get(str(p['id'])),confirmed)
+        p['quota_view']=v; counts[v['status']]+=1
+        if v['percent'] is not None:
+            ranked.append(p)
+            if v['next'] and v['next']>now: renewals.append(p)
+    ranked.sort(key=lambda p:(-p['quota_view']['percent'],p['name'].casefold(),p['id']))
+    renewals.sort(key=lambda p:(p['quota_view']['next'],p['id']))
+    return dict(counts=counts,ranked=ranked[:8],renewals=renewals[:5],confirmed=confirmed,assigned=sum(counts[k] for k in ('normal','warning','critical','exhausted')))
+
 @app.get('/')
 @app.get('/peers')
 @app.get('/dashboard/live')
@@ -248,9 +272,11 @@ async def dashboard(req:Request,category:str=''):
     history_fresh=bool(hist and hist.get('last_ts') and 0<=now-hist['last_ts']<=20)
     rates=tele.get('rates',{}) if fresh else {}; series=tele.get('series',[]) if fresh else []
     for p in rows: p['rate']=rates.get(p['public'])
+    policies=state.get('quota_snapshot') if state else None
+    quota_summary=quota_overview(rows,policies if isinstance(policies,dict) else {},fresh and isinstance(policies,dict),now)
     total_rate=tele.get('totals') if fresh else None
     chart_max=max([0.001]+[v for point in series for v in point[1:] if v is not None])
-    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
+    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
 
 @app.get('/peers/new')
 def new(req:Request):
@@ -348,7 +374,7 @@ async def portal_page(req:Request):
     if current is None or current['id']!=pid: return redirect('/portal')
     p=dict(current); now=time.time(); sample=view.get('sample') if view else None
     fresh=bool(sample and 0<=now-sample<=20)
-    return portal_render(req,'portal_home.html',p=p,view=view,hist=hist,zone=zone,fmt=format_time,human=human,now=now,fresh=fresh)
+    return portal_render(req,'portal_home.html',p=p,view=view,hist=hist,zone=zone,fmt=format_time,human=human,now=now,fresh=fresh,quota_view=quota_display(view['quota'] if view else None,fresh))
 
 async def portal_checked(req):
     f=await req.form(max_fields=6,max_files=0)
@@ -721,13 +747,18 @@ def profiles():
     with m.db() as c: return [dict(r) for r in c.execute('SELECT * FROM quota_profiles ORDER BY name')]
 
 @app.get('/quotas')
-async def quota_page(req:Request):
+async def quota_page(req:Request,status:str=""):
     require(req)
     with m.db() as c: rows=[dict(r) for r in c.execute('SELECT p.id,p.name,p.enabled,p.expires,q.name AS profile_name FROM peers p LEFT JOIN quota_profiles q ON q.id=p.profile_id ORDER BY p.name')]
     try: data=await asyncio.to_thread(call,'quotas'); policies=data['policies']; events=data['events']; available=True
     except (OSError,ValueError,RuntimeError,KeyError): policies={}; events=[]; available=False
-    for r in rows: r['q']=policies.get(str(r['id']),{}); r['expired']=bool(r['expires'] and r['expires']<=time.time())
-    return render(req,'quotas.html',rows=rows,profiles=profiles(),events=events,available=available,human=human,zone=zone_name(),fmt=format_time,message=req.session.pop('message',''))
+    for r in rows:
+        r['q']=policies.get(str(r['id']),{}); r['expired']=bool(r['expires'] and r['expires']<=time.time())
+        r['quota_view']=quota_display(r['q'],available)
+    if status in ('normal','warning','critical','exhausted','unlimited','unknown','assigned','near'):
+        wanted={'normal','warning','critical','exhausted'} if status=='assigned' else {'warning','critical'} if status=='near' else {status}
+        rows=[r for r in rows if r['quota_view']['status'] in wanted]
+    return render(req,'quotas.html',rows=rows,status=status,profiles=profiles(),events=events,available=available,human=human,zone=zone_name(),fmt=format_time,message=req.session.pop('message',''))
 
 @app.get('/quotas/{pid}/edit')
 async def quota_edit(req:Request,pid:int):

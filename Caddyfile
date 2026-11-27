@@ -1,7 +1,7 @@
 {$PANEL_DOMAIN} {
     @allowed remote_ip {$PANEL_ALLOWED_CIDRS:0.0.0.0/0 ::/0}
     @portal {
-        path /portal /portal/login /portal/logout /portal/language /static/mark.svg /static/style.css
+        path /portal /portal/login /portal/logout /portal/language /static/mark.svg /static/style.css /static/mark.png /static/favicon.ico
         remote_ip {$PANEL_PORTAL_ALLOWED_CIDRS:127.0.0.1/32 ::1/128}
     }
     handle @portal {

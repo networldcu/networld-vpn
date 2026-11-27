@@ -1,3 +1,10 @@
+## 0.6.0-beta.5
+
+- Official NETWORLD branding on admin, login and portal; transparent PNG and multi-resolution ICO; cache versioning and explicit Caddy static paths.
+- Quota-first live dashboard with filtered cards, ranking by limiting quota, distribution, upcoming renewals and stale-state handling. Live traffic collapsed by default; expansion persists during refresh.
+- Responsive spacing; quota page filters and visual warning/critical/exhausted levels; remaining quota highlighted in peer portal.
+- Upgrade/rollback from 0.6.0-beta.4; no new quota mutation operations or database schema changes.
+
 # 0.6.0-beta.2
 
 ## 0.6.0-beta.4

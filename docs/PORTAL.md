@@ -44,3 +44,7 @@ En Peers → Portal, marcar confirmación y pulsar Regenerar clave o Revocar acc
 ## 5. User portal (English)
 
 In Peers → Portal, confirm and issue a unique access key; copy it once and deliver it securely. Open the displayed HTTPS `/portal` URL using a separate browser profile and enter that key. The peer sees only their own quotas, lifetime and seven-day usage, observed handshakes and quota events. The portal is read-only, disabled per peer by default, and independent of WireGuard credentials. Rotate/revoke the key to terminate all peer portal sessions; deletion also revokes access. Sessions expire after eight hours. Keep the existing admin CIDRs; the optional portal-only CIDR setting extends access only to exact portal routes and static assets. Validate allow and deny cases, TLS trust, two-peer isolation, logout, rotation and revocation before deployment. Handshakes do not represent session start/end or duration; retained for 90 days. See the Spanish instructions above for configuration and the upgrade guide for rollback.
+
+## 0.6.0-beta.5
+
+El portal muestra el isotipo oficial NETWORLD, favicon, consumo relativo a cada límite y transferencia restante con avisos visuales. Los límites independientes y combinados no se suman. Los recursos estáticos adicionales `/static/mark.png` y `/static/favicon.ico` están incluidos en la lista de rutas permitidas del portal Caddy; no se amplía el acceso a administración.
