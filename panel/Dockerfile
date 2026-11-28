@@ -7,6 +7,10 @@ RUN pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 nwv && u
 COPY app.py model.py monitor.py account.py notifications.py releases.py portal.py events.py ./
 COPY templates/ templates/
 COPY static/ static/
+# Installation tools are build-only; do not ship pip or its embedded vendor SBOM.
+RUN python -m pip check && python -m pip uninstall -y pip \
+    && python -c "import importlib.util, importlib.metadata, pathlib, shutil, sysconfig; shutil.rmtree(pathlib.Path(sysconfig.get_path('stdlib')) / 'ensurepip'); assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('ensurepip') is None; assert not (pathlib.Path(sysconfig.get_path('purelib')) / 'pip').exists(); assert importlib.metadata.version('setuptools') == '84.2.1'"
+RUN python -c "import fastapi, starlette, uvicorn, jinja2, python_multipart, cryptography, argon2, qrcode, PIL, itsdangerous, sqlite3"
 USER 10001:10001
 ENV PYTHONUNBUFFERED=1
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log", "--no-proxy-headers"]

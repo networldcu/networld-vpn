@@ -1,0 +1,8 @@
+# Revisión R5 — herramientas de instalación fuera del runtime
+
+- Base: kit R4. Se conserva Caddy, Go, Debian, las dependencias de aplicación y la política de seguridad. No se introducen excepciones.
+- Los informes R4 de panel y agente identifican setuptools 84.2.1 mediante python-pkg y 70.3.0 mediante sbom; los tres bloqueos de cada imagen corresponden a 70.3.0. El SBOM interno de pip es una explicación consistente con https://github.com/aquasecurity/trivy/discussions/11031 y https://github.com/aquasecurity/trivy/discussions/11259. No se ha comprobado el archivo exacto en el contenedor real.
+- Eliminar pip tras instalar y verificar dependencias, así como ensurepip, que contiene una copia de arranque de pip. Se conserva setuptools 84.2.1. No instalar paquetes manualmente en contenedores desplegados: reconstruir imágenes a partir de fuentes.
+- La construcción exige ausencia de pip y ensurepip e importa las dependencias principales. Trivy conserva todos los analizadores y la política previa. No se altera el informe ni se filtran CVE.
+- Publicación: verificar SHA-256, extraer y copiar sobre la rama main limpia de networldcu/networld-vpn, revisar cambios, commit y push. Crear tag v0.6.0-beta.7 solamente después de superar Tests y Security audit; no modificar tags existentes. Revisar auditorías finales antes de publicar. Ver PUBLICAR-06.md, ACTUALIZACION.md, INSTALACION.md y RESPALDOS.md.
+- Limitaciones: se necesita construir y escanear las imágenes reales AMD64 y ARM64 en CI. Las 53 excepciones temporales Debian por imagen siguen vigentes según la política R2, con vencimiento 2026-12-11. No es una certificación de seguridad.
