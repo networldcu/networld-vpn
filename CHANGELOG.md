@@ -1,4 +1,5 @@
 ## 0.6.0-beta.7
+- Revisión de seguridad previa a publicación: actualización propuesta de FastAPI, Starlette, Python Multipart, Cryptography y Pillow; imágenes Python 3.12 sobre Debian 13 Trixie, actualización de paquetes APT y auditoría obligatoria antes del workflow de publicación. Pendiente de resultados de CI.
 - Totales acumulados derivados transaccionalmente del histórico original; reconstrucción al iniciar y prueba de igualdad. Índices aditivos y consultas por peer acotadas.
 - Paginación de peers, registros y estadísticas (50 filas); se mantienen exportaciones y agregados completos dentro de límites existentes.
 - Centro de mantenimiento y exportación JSON administrativos de solo lectura; comprobaciones host de SQLite, permisos y coherencia, historial de actualizaciones completadas.

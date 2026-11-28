@@ -1,5 +1,5 @@
-FROM python:3.12-slim-bookworm
-RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
+FROM python:3.12-slim-trixie
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends tzdata && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 nwv && useradd -u 10001 -g 10001 -M nwv && install -d -m 0700 -o nwv -g nwv /data

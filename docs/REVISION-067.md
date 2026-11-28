@@ -1,6 +1,6 @@
 # Revisión beta.7 — alcance y validación
 
-Base: ZIP beta.6 validado por SHA-256. Se mantiene el agente aislado, panel sin privilegios ni socket Docker, sesiones 2FA y portal separados, y configuración TLS sin cambios. Revisión parcial, no auditoría externa. Cambios: agregados transaccionales SQLite, índices, consultas acotadas por peer, paginación visual, límite de formulario, comprobaciones de mantenimiento, validación de nuevos respaldos y workflows de seguridad separados. No se han actualizado dependencias de producción sin revisar sus resultados.
+Base: ZIP beta.6 validado por SHA-256. Se mantiene el agente aislado, panel sin privilegios ni socket Docker, sesiones 2FA y portal separados, y configuración TLS sin cambios. Revisión parcial, no auditoría externa. Cambios: agregados transaccionales SQLite, índices, consultas acotadas por peer, paginación visual, límite de formulario, comprobaciones de mantenimiento, validación de nuevos respaldos y workflows de seguridad separados. La revisión posterior de dependencias de producción se describe en REVISION-SEGURIDAD-067.md.
 
 Pruebas locales: 69 pytest (63 heredadas, 6 nuevas), Python 3.13.5 con dependencias instaladas en el entorno (no equivale a las versiones de contenedor). Pruebas nuevas: migración desde esquema horario anterior y conservación de contadores; filtro por peer; acceso administrativo e informe saneado; paginación y CSV; límite de cuerpos fragmentados; comparación de integridad y permisos. Docker, WireGuard, Caddy y los escáneres externos no se ejecutaron en este entorno.
 
