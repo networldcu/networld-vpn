@@ -22,15 +22,15 @@ git commit -m 'NETWORLD VPN 0.6.0-beta.7'
 git push origin main
 ```
 
-En Actions → Tests, comprobar el último commit. Revisar además Security audit (report) y sus artefactos: pip-audit y Trivy. El workflow de release exige que la auditoría reutilizable termine correctamente antes de compilar/publicar. No etiquetar si hay hallazgos, o el análisis no se ha ejecutado. Solo después de pasar CI y revisar seguridad:
+En Actions → Tests, comprobar el último commit. Revisar además Security audit (report) y sus artefactos: pip-audit y Trivy. El workflow de release exige que la auditoría reutilizable termine correctamente antes de compilar/publicar. No etiquetar si la política bloquea hallazgos, el análisis no se ha ejecutado o no aceptas el riesgo residual explícito de la beta.7. Revisar `REVISION-SEGURIDAD-067-R2.md` y `security/beta-exceptions.json`. Solo después de pasar CI y revisar seguridad:
 
 ```bash
 git tag -a v0.6.0-beta.7 -m 'NETWORLD VPN 0.6.0-beta.7'
 git push origin v0.6.0-beta.7
 ```
 
-Comprobar workflow Publish beta or stable release. Ya no hay aprobación manual del borrador: el tag autoriza la publicación automática después de las pruebas, build, verificación del ZIP y acceso público a GHCR. Revisar los tres assets públicos, su hash y el manifiesto. Validar en clones de versiones de origen compatibles y en una VM con Docker compartido. Si falla, inspeccionar los logs; no reutilizar un tag publicado ni promover una beta a estable. Conservar snapshot y respaldo.
+Comprobar workflow Publish beta or stable release. Ya no hay aprobación manual del borrador: el tag autoriza la publicación automática después de las pruebas, build, verificación del ZIP y acceso público a GHCR. Revisar los tres assets de distribución, el informe adicional de seguridad, el hash y el manifiesto. Validar en clones de versiones de origen compatibles y en una VM con Docker compartido. Si falla, inspeccionar los logs; no reutilizar un tag publicado ni promover una beta a estable. Conservar snapshot y respaldo.
 
 ## Revisión de seguridad previa al tag
 
-Si main ya contiene la primera beta.7 y no existe el tag ni el release, usar el mismo clon limpio y copiar encima los archivos del kit revisado después de verificar su SHA-256. Crear un nuevo commit, sin reescribir historia. Ver `REVISION-SEGURIDAD-067.md`. Si el tag existe, no reutilizarlo ni modificar un release ya publicado.
+Si main ya contiene la primera beta.7 y no existe el tag ni el release, usar el mismo clon limpio y copiar encima los archivos del kit revisado después de verificar su SHA-256. Crear un nuevo commit, sin reescribir historia. Ver `REVISION-SEGURIDAD-067.md` y `REVISION-SEGURIDAD-067-R2.md`. Si el tag existe, no reutilizarlo ni modificar un release ya publicado.

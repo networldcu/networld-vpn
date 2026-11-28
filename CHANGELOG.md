@@ -1,4 +1,5 @@
 ## 0.6.0-beta.7
+- Segunda revisión de seguridad: excepciones HIGH estrictamente delimitadas para esta beta hasta el 11/12/2026 (UTC), auditoría de Caddy y de los digests finales de ambas arquitecturas, informe completo y auditoría retrospectiva opcional. Cualquier hallazgo no autorizado bloquea la publicación. No apta para producción; CI pendiente.
 - Revisión de seguridad previa a publicación: actualización propuesta de FastAPI, Starlette, Python Multipart, Cryptography y Pillow; imágenes Python 3.12 sobre Debian 13 Trixie, actualización de paquetes APT y auditoría obligatoria antes del workflow de publicación. Pendiente de resultados de CI.
 - Totales acumulados derivados transaccionalmente del histórico original; reconstrucción al iniciar y prueba de igualdad. Índices aditivos y consultas por peer acotadas.
 - Paginación de peers, registros y estadísticas (50 filas); se mantienen exportaciones y agregados completos dentro de límites existentes.

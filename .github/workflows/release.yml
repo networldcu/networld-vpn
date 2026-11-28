@@ -21,8 +21,8 @@ jobs:
       contents: write
       packages: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Validate tag and run tests
@@ -52,7 +52,7 @@ jobs:
           push: true
           pull: true
           no-cache: true
-          tags: ghcr.io/networldcu/networld-vpn-agent:${{ github.ref_name }}
+          tags: ghcr.io/networldcu/networld-vpn-agent:candidate-${{ github.run_id }}-${{ github.run_attempt }}
           labels: org.opencontainers.image.source=https://github.com/networldcu/networld-vpn
           cache-from: type=gha,scope=agent
           cache-to: type=gha,mode=max,scope=agent
@@ -64,14 +64,111 @@ jobs:
           push: true
           pull: true
           no-cache: true
-          tags: ghcr.io/networldcu/networld-vpn-panel:${{ github.ref_name }}
+          tags: ghcr.io/networldcu/networld-vpn-panel:candidate-${{ github.run_id }}-${{ github.run_attempt }}
           labels: org.opencontainers.image.source=https://github.com/networldcu/networld-vpn
           cache-from: type=gha,scope=panel
           cache-to: type=gha,mode=max,scope=panel
+      - name: Resolve Caddy digest and platform manifests
+        id: manifests
+        env:
+          AGENT_DIGEST: ${{ steps.agent.outputs.digest }}
+          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
+        run: |
+          set -euo pipefail
+          caddy_digest=$(docker buildx imagetools inspect docker.io/library/caddy:2.10.2-alpine | awk '/^Digest:/ {print $2; exit}')
+          export CADDY_DIGEST="$caddy_digest"
+          python3 scripts/security-manifests.py >> "$GITHUB_OUTPUT"
+      - name: Scan final agent/amd64
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.agent_amd64 }}
+          format: json
+          output: final-agent-amd64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final agent/amd64 policy
+        run: python3 scripts/security-gate.py final-agent-amd64.json agent amd64 policy-agent-amd64.json
+      - name: Scan final agent/arm64
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.agent_arm64 }}
+          format: json
+          output: final-agent-arm64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final agent/arm64 policy
+        run: python3 scripts/security-gate.py final-agent-arm64.json agent arm64 policy-agent-arm64.json
+      - name: Scan final panel/amd64
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.panel_amd64 }}
+          format: json
+          output: final-panel-amd64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final panel/amd64 policy
+        run: python3 scripts/security-gate.py final-panel-amd64.json panel amd64 policy-panel-amd64.json
+      - name: Scan final panel/arm64
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.panel_arm64 }}
+          format: json
+          output: final-panel-arm64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final panel/arm64 policy
+        run: python3 scripts/security-gate.py final-panel-arm64.json panel arm64 policy-panel-arm64.json
+      - name: Scan final caddy/amd64
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.caddy_amd64 }}
+          format: json
+          output: final-caddy-amd64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final caddy/amd64 policy
+        run: python3 scripts/security-gate.py final-caddy-amd64.json caddy amd64 policy-caddy-amd64.json
+      - name: Scan final caddy/arm64
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.caddy_arm64 }}
+          format: json
+          output: final-caddy-arm64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final caddy/arm64 policy
+        run: python3 scripts/security-gate.py final-caddy-arm64.json caddy arm64 policy-caddy-arm64.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: final-image-security
+          path: |
+            final-*.json
+            policy-*.json
+      - name: Promote audited images to release tags
+        env:
+          AGENT_DIGEST: ${{ steps.agent.outputs.digest }}
+          PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for svc in agent panel; do
+            if [[ $svc == agent ]]; then digest=$AGENT_DIGEST; else digest=$PANEL_DIGEST; fi
+            image="ghcr.io/networldcu/networld-vpn-$svc"
+            docker buildx imagetools create --tag "$image:$GITHUB_REF_NAME" "$image@$digest"
+            actual=$(docker buildx imagetools inspect "$image:$GITHUB_REF_NAME" | awk '/^Digest:/ {print $2; exit}')
+            test "$actual" = "$digest"
+          done
       - name: Package immutable image references
         env:
           AGENT_DIGEST: ${{ steps.agent.outputs.digest }}
           PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
+          CADDY_REF: ${{ steps.manifests.outputs.caddy_index }}
         run: |
           set -eu
           version=$(cat VERSION)
@@ -89,9 +186,17 @@ jobs:
               images[svc]='ghcr.io/networldcu/networld-vpn-'+svc+'@'+digest
           pathlib.Path(sys.argv[1]).write_text(json.dumps({'repository':'networldcu/networld-vpn','version':v,'images':images},indent=2)+'\n')
           PY
+          python3 - "$work/$name/docker-compose.yml" <<'PY'
+          import os,pathlib,re,sys
+          p=pathlib.Path(sys.argv[1]); ref=os.environ['CADDY_REF']
+          assert re.fullmatch(r'docker\.io/library/caddy@sha256:[0-9a-f]{64}',ref)
+          s=p.read_text(); assert s.count('image: caddy:2.10.2-alpine')==1
+          p.write_text(s.replace('image: caddy:2.10.2-alpine','image: '+ref))
+          PY
           (cd "$work" && zip -qr "$GITHUB_WORKSPACE/$name.zip" "$name")
           sha256sum "$name.zip" > "$name.zip.sha256"
           cp bootstrap.sh "$name.bootstrap.sh"
+          zip -q "$name.security-report.zip" final-*.json policy-*.json security/beta-exceptions.json
       - name: Verify package and public image access
         env:
           AGENT_DIGEST: ${{ steps.agent.outputs.digest }}
@@ -115,5 +220,6 @@ jobs:
           args=()
           if [[ $version == *-beta.* ]]; then args+=(--prerelease); fi
           cp CHANGELOG.md /tmp/nwv-release-notes.md
+          printf '\nSecurity: see docs/REVISION-SEGURIDAD-067-R2.md and security/beta-exceptions.json. Temporary HIGH exceptions may remain; not suitable for production.\n' >> /tmp/nwv-release-notes.md
           printf '\nNWV_UPGRADE_COMPATIBILITY: %s\n' "$(python -c 'import json; print(json.dumps(json.load(open("upgrade-compatibility.json")),separators=(",",":")))')" >> /tmp/nwv-release-notes.md
-          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file /tmp/nwv-release-notes.md
+          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file /tmp/nwv-release-notes.md
