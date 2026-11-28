@@ -57,3 +57,9 @@ button:hover,.button:hover{filter:brightness(1.08);text-decoration:none}
 /* Grid items must align; inter-section spacing applies only to stacked cards. */
 .metrics>.card{margin:0}
 .pagination { margin-top: 16px; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Release candidate: long release notes and command blocks must fit mobile screens. */
+.release-note-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22rem; overflow-y: auto; }
+.release-notes { margin-top: 1rem; }
+.release-notes summary { cursor: pointer; font-weight: 600; }
+#upgrade-command, #download-command { white-space: pre-wrap; overflow-wrap: anywhere; }

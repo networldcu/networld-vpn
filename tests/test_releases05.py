@@ -4,7 +4,7 @@ from app import releases
 
 def release(v,**kw):
     n='networld-vpn-'+v+'.zip'
-    return {'tag_name':'v'+v,'draft':False,'prerelease':'-beta.' in v,'assets':[{'name':n},{'name':n+'.sha256'}],**kw}
+    return {'tag_name':'v'+v,'draft':False,'prerelease':('-beta.' in v or '-rc.' in v),'assets':[{'name':n},{'name':n+'.sha256'}],**kw}
 
 def test_numeric_versions_and_channels():
     data=[release('0.5.0-beta.2'),release('0.5.0-beta.10'),release('0.5.0'),release('0.6.0-beta.1',draft=True)]

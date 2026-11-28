@@ -14,17 +14,18 @@ def test_caddy_upstream_pin():
 
 def test_caddy_audit_release_integration():
     release=(ROOT/'.github/workflows/release.yml').read_text()
-    assert 'id: caddy' in release and 'steps.caddy.outputs.digest' in release
-    assert "('agent','panel','caddy')" in release
-    assert 'for svc in agent panel caddy' in release
-    assert 'networld-vpn-caddy@$CADDY_DIGEST' in release
-    assert 'final-caddy-amd64.json' in release and 'final-caddy-arm64.json' in release
+    assert 'service: [agent, panel, caddy]' in release
+    assert 'steps.reuse.outputs.digest || steps.build.outputs.digest' in release
+    assert 'NWV_TEST_CADDY_IMAGE="$REF" bash tests/compose-check.sh' in release
+    assert 'git diff --quiet "refs/tags/$prior" HEAD -- caddy' in release
+    assert 'scripts/release-candidate.py validate' in release
 
 
 def test_all_final_audits_required():
     release=(ROOT/'.github/workflows/release.yml').read_text()
-    for svc in ('agent','panel','caddy'):
-        for arch in ('amd64','arm64'):
-            for step in ('scan','gate'):
-                assert f"steps.{step}_{svc}_{arch}.outcome == 'success'" in release
+    for arch in ('amd64','arm64'):
+        for step in ('scan','gate','sbom'):
+            assert f"steps.{step}_{arch}.outcome == 'success'" in release
+    assert 'needs: [prepare, build-audit]' in release
     assert release.index('Require all final audits') < release.index('Promote audited images')
+    assert release.index('Validate source and all final evidence again') < release.index('Promote audited images')

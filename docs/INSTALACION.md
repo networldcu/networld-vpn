@@ -9,8 +9,8 @@ Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.6.0-beta.7.zip
-cd networld-vpn-0.6.0-beta.7
+unzip networld-vpn-0.7.0-rc.1.zip
+cd networld-vpn-0.7.0-rc.1
 less install.sh
 sudo bash install.sh
 ```

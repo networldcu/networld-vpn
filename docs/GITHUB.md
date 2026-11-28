@@ -1,3 +1,7 @@
+# Guía histórica de publicación beta.7
+
+**Para RC.1 y posteriores, usar [PUBLICAR-07.md](PUBLICAR-07.md).** Los comandos siguientes documentan el flujo histórico, no etiquetar nuevamente la beta.7.
+
 # Publicación de NETWORLD VPN 0.6.0-beta.7 en GitHub y GHCR
 
 Repositorio oficial: `https://github.com/networldcu/networld-vpn`. Esta nueva beta aún no se ha publicado. El workflow oficial está limitado a ese repositorio. Se requiere acceso de propietario/administrador a la cuenta `networldcu` y permiso de publicar paquetes. La guía usa Git local, con autenticación ya configurada de forma segura. No subir `.env`, bases de datos, respaldos, claves, capturas de QR ni datos de instalaciones. Trabajar exclusivamente con el ZIP de código limpio, nunca con `/opt/networld-vpn` de una instalación.

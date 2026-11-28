@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 umask 077
 VERSION=${1:-}; ACTION=${2:-install}
-[[ $EUID == 0 && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ && ( $ACTION == install || $ACTION == upgrade ) ]] || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade]'; exit 1; }
+[[ $EUID == 0 && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ && ( $ACTION == install || $ACTION == upgrade ) ]] || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade]'; exit 1; }
 for cmd in curl python3 sha256sum; do command -v "$cmd" >/dev/null || { echo "Missing $cmd. Install curl, python3 and coreutils if needed, then retry."; exit 1; }; done
 NAME=networld-vpn-$VERSION.zip
 BASE=https://github.com/networldcu/networld-vpn/releases/download/v$VERSION

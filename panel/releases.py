@@ -5,10 +5,10 @@ API='https://api.github.com/repos/'+REPO+'/releases?per_page=100'
 
 def version_key(value):
     if not isinstance(value,str): return None
-    m=re.fullmatch(r'v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-beta\.([1-9][0-9]*))?',value)
+    m=re.fullmatch(r'v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-(beta|rc)\.([1-9][0-9]*))?',value)
     if not m or len(value)>50: return None
-    a,b,c,d=m.groups()
-    return (int(a),int(b),int(c),d is None,int(d or 0))
+    a,b,c,stage,d=m.groups()
+    return (int(a),int(b),int(c),{'beta':0,'rc':1,None:2}[stage],int(d or 0))
 
 def compatibility(body, target, installed):
     # Machine-readable manifest embedded in release notes by official workflow.
@@ -21,6 +21,12 @@ def compatibility(body, target, installed):
         return installed in sources
     except (ValueError,TypeError,KeyError): return None
 
+def release_notes(body):
+    # Untrusted GitHub text: display escaped, never render Markdown/HTML.
+    if not isinstance(body,str): return ''
+    lines=[line for line in body.splitlines() if not line.startswith('NWV_UPGRADE_COMPATIBILITY:')]
+    return '\n'.join(lines).strip()[:1800]
+
 def select_release(items,installed,channel):
     current=version_key(installed)
     if current is None or channel not in ('stable','beta') or not isinstance(items,list): raise ValueError('Invalid release data')
@@ -29,14 +35,14 @@ def select_release(items,installed,channel):
         if not isinstance(r,dict) or r.get('draft'): continue
         tag=r.get('tag_name'); key=version_key(tag)
         if not key or not tag.startswith('v') or key<=current: continue
-        beta=not key[3]
+        beta=key[3]!=2
         if bool(r.get('prerelease'))!=beta or (channel=='stable' and beta): continue
         v=tag[1:]; name='networld-vpn-'+v+'.zip'
         assets=r.get('assets')
         if not isinstance(assets,list): continue
         names={a.get('name') for a in assets if isinstance(a,dict) and isinstance(a.get('name'),str)}
         if not {name,name+'.sha256'}<=names: continue
-        candidates.append((key,{'version':v,'beta':beta,'url':'https://github.com/'+REPO+'/releases/tag/'+tag,'compatible':compatibility(r.get('body'),v,installed)}))
+        candidates.append((key,{'version':v,'beta':beta,'url':'https://github.com/'+REPO+'/releases/tag/'+tag,'compatible':compatibility(r.get('body'),v,installed),'notes':release_notes(r.get('body')),'stage':'stable' if key[3]==2 else ('rc' if key[3]==1 else 'beta')}))
     return max(candidates,key=lambda x:x[0])[1] if candidates else None
 
 def check(installed,channel):

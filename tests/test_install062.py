@@ -44,7 +44,9 @@ def test_tls_monitor_external_port(monkeypatch):
         assert not monitor.certificate('vpn.example.org')['ok']
         conn.assert_called_once_with(('vpn.example.org',9443),timeout=4)
 
-def test_release_does_not_explicitly_draft():
+def test_release_finishes_without_manual_draft():
     text=(ROOT/'.github/workflows/release.yml').read_text()
-    assert '--draft' not in text and '--prerelease' in text
-    assert text.index('Verify package and public image access')<text.index('Publish release automatically')
+    assert 'gh release create "$RELEASE_TAG" --verify-tag --draft' in text
+    assert text.index('gh release upload')<text.index('gh release edit "$RELEASE_TAG" --draft=false')
+    assert '--prerelease' in text and "if: needs.prepare.outputs.publish == 'true'" in text
+    assert text.index('Verify anonymous registry access before promotion')<text.index('Publish release automatically')

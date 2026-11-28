@@ -41,12 +41,12 @@ def upgrade_history(root=Path('/exports')):
     import re
     rows=read_export('upgrade-history.json',root)
     if not isinstance(rows,list): return []
-    version=r'\d+\.\d+\.\d+(?:-beta\.\d+)?'
+    version=r'\d+\.\d+\.\d+(?:-(beta|rc)\.\d+)?'
     return [{k:row[k] for k in ('stamp','source','target')} for row in rows[:100] if isinstance(row,dict) and all(isinstance(row.get(k),str) for k in ('stamp','source','target')) and re.fullmatch(r'\d{8}T\d{6}Z',row['stamp']) and all(re.fullmatch(version,row[k]) for k in ('source','target'))]
 
 def maintenance(data,root=Path('/exports')):
     import datetime, re
-    report={'panel_bytes':None,'backup_bytes':None,'backup_count':None,'backup_status':None,'backup_utc':None,'host_check':None,'history':upgrade_history(root)}
+    report={'panel_bytes':None,'backup_bytes':None,'backup_count':None,'backup_status':None,'backup_utc':None,'backup_age_hours':None,'host_check':None,'history':upgrade_history(root)}
     def size(p):
         return p.stat().st_size if p.is_file() and not p.is_symlink() else 0
     try: report['panel_bytes']=sum(size(data/('vpn.sqlite3'+suffix)) for suffix in ('','-wal','-shm'))
@@ -62,10 +62,14 @@ def maintenance(data,root=Path('/exports')):
     if isinstance(backup,dict):
         report['backup_status']=backup.get('status') if backup.get('status') in ('ok','failed') else None
         report['backup_utc']=utc(backup.get('utc'))
+        if report['backup_status']=='ok' and report['backup_utc']:
+            stamp=datetime.datetime.strptime(report['backup_utc'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+            age=(datetime.datetime.now(datetime.timezone.utc)-stamp).total_seconds()
+            if age>=0: report['backup_age_hours']=int(age//3600)
     check=read_export('maintenance.json',root)
     if isinstance(check,dict) and utc(check.get('utc')):
         result={'utc':utc(check['utc'])}
-        if isinstance(check.get('version'),str) and re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.\d+)?',check['version']): result['version']=check['version']
+        if isinstance(check.get('version'),str) and re.fullmatch(r'\d+\.\d+\.\d+(?:-(beta|rc)\.\d+)?',check['version']): result['version']=check['version']
         for svc in ('panel','agent'):
             v=check.get(svc)
             if not isinstance(v,dict): continue

@@ -21,3 +21,6 @@ POST forms are bounded to 64 KiB. Maintenance JSON exports only aggregate counts
 
 ## Temporary beta.7 risk acceptance
 Only the reviewed exact Debian 13 HIGH findings in `security/beta-exceptions.json`, for beta.7 only, may pass the policy before 2026-12-11 UTC. They remain visible in the full reports. No exception for new findings, fixed versions available, CRITICAL, Python findings, Caddy, stable releases or expired entries. This is a temporary acceptance of residual risk for laboratory testing, not a proof of non-exploitability or independent audit. Restore trusted backups only. See `docs/REVISION-SEGURIDAD-067-R3.md`. Final image scans must pass before promotion and publication. Candidate tags in public GHCR packages can be visible before validation; do not install them.
+
+## 0.7.0-rc.1
+La RC no hereda ninguna excepción de beta.7: la política no acepta CVE HIGH/CRITICAL ni hallazgos Python. Se mantienen informes completos, SBOM y validación de origen/digest. El preflight no autoriza publicación. Los hallazgos residuales de Debian deben resolverse o evaluarse mediante una nueva decisión documentada antes de cambiar una política de seguridad; no se autoriza aquí ninguna excepción. Auditoría independiente, pin completo de dependencias/acciones y pruebas reales de esta RC siguen pendientes. No apta para producción.

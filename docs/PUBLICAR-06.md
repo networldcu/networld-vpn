@@ -1,3 +1,7 @@
+# Archivo histórico — beta.7
+
+Para la RC.1 usar [PUBLICAR-07.md](PUBLICAR-07.md). No repetir etiquetas ya publicadas.
+
 # Publicar 0.6.0-beta.7 en el repositorio existente
 
 No reinicializar Git ni forzar el push. Trabajar desde un clon limpio de `https://github.com/networldcu/networld-vpn`, nunca desde `/opt/networld-vpn` ni un respaldo. Desde un directorio nuevo con ZIP y SHA-256:

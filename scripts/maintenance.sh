@@ -10,7 +10,7 @@ TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
 python3 - "$TMP/history.json" <<'PY'
 import json,pathlib,re,sys
 p=pathlib.Path('upgrade-history.tsv'); rows=[]
-ver=r'\d+\.\d+\.\d+(?:-beta\.\d+)?'
+ver=r'\d+\.\d+\.\d+(?:-(beta|rc)\.\d+)?'
 if p.is_file():
     for line in p.read_text().splitlines()[-100:]:
         fields=line.split('\t')

@@ -1,3 +1,10 @@
+## 0.7.0-rc.1
+
+- Soporte de versiones RC en bootstrap, actualización e historial. Compatibilidad acumulativa hasta beta.7.
+- Publicación: tres trabajos paralelos con caché por componente, reutilización de Caddy por digest condicionado al contexto, preflight manual y trabajo final reintentable. Seis auditorías finales y SBOM CycloneDX.
+- Copiar comandos separados, notas de release escapadas, antigüedad del último respaldo correcto, documentación y plantillas de contribución.
+- Sin cambios al motor de cuotas, portal, datos ni dependencias de ejecución. No se heredan excepciones de seguridad de beta.7. RC pendiente de auditoría estricta e integración real.
+
 ## 0.6.0-beta.7
 - Security R5: remove pip and ensurepip after build-time dependency checks; retain patched setuptools and unchanged audit policy.
 - Revisión R4: setuptools 84.2.1; imagen Caddy compilada desde el commit upstream #8368 (sin nuevas excepciones); publicación por digest de tres imágenes; CI pendiente.
