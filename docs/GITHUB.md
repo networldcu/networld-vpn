@@ -1,6 +1,6 @@
 # Guía histórica de publicación beta.7
 
-**Para RC.1 y posteriores, usar [PUBLICAR-07.md](PUBLICAR-07.md).** Los comandos siguientes documentan el flujo histórico, no etiquetar nuevamente la beta.7.
+**Para 0.7.0-beta.1 y posteriores, usar [PUBLICAR-07.md](PUBLICAR-07.md).** Los comandos siguientes documentan el flujo histórico, no etiquetar nuevamente la beta.7.
 
 # Publicación de NETWORLD VPN 0.6.0-beta.7 en GitHub y GHCR
 

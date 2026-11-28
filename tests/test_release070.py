@@ -5,15 +5,15 @@ from unittest.mock import patch
 from test_panel import client,login,app
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('candidate',ROOT/'scripts/release-candidate.py'); C=importlib.util.module_from_spec(spec); spec.loader.exec_module(C)
-V='0.7.0-rc.1'; SHA='a'*40; RUN='42'; INDEX='sha256:'+'a'*64
+V='0.7.0-beta.1'; RC='0.7.0-rc.1'; SHA='a'*40; RUN='42'; INDEX='sha256:'+'a'*64
 CHILDREN={'amd64':'sha256:'+'b'*64,'arm64':'sha256:'+'c'*64}
 
 def test_rc_semver_and_channels():
     from test_releases05 import release
     r=app.releases
-    assert r.version_key('0.7.0-beta.99')<r.version_key(V)<r.version_key('0.7.0-rc.2')<r.version_key('0.7.0')
+    assert r.version_key('0.7.0-beta.99')<r.version_key(RC)<r.version_key('0.7.0-rc.2')<r.version_key('0.7.0')
     assert r.version_key('0.7.0-rc.0') is None
-    data=[release(V),release('0.7.0-rc.10')]
+    data=[release(V),release(RC),release('0.7.0-rc.10')]
     assert r.select_release(data,'0.6.0-beta.7','beta')['version']=='0.7.0-rc.10'
     assert r.select_release(data,'0.6.0-beta.7','stable') is None
     manifest=json.loads((ROOT/'upgrade-compatibility.json').read_text())
@@ -30,7 +30,7 @@ def test_copy_and_notes_are_escaped(client):
 
 def test_rc_never_inherits_beta_exceptions():
     from test_security067_r2 import run
-    assert len(run(version=V)['blocked'])==1
+    assert len(run(version=RC)['blocked'])==1
 
 def fixture_reports(tmp_path):
     for svc in C.SERVICES:

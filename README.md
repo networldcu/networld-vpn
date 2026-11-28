@@ -4,9 +4,9 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE) [![Tests](https://github.com/networldcu/networld-vpn/actions/workflows/test.yml/badge.svg)](https://github.com/networldcu/networld-vpn/actions/workflows/test.yml) [![Security audit](https://github.com/networldcu/networld-vpn/actions/workflows/security.yml/badge.svg)](https://github.com/networldcu/networld-vpn/actions/workflows/security.yml) [![Releases](https://img.shields.io/github/v/release/networldcu/networld-vpn?include_prereleases)](https://github.com/networldcu/networld-vpn/releases)
 
-Panel autohospedado, libre y de código abierto para administrar WireGuard, con especial atención a cuotas de transferencia y autoservicio. **0.7.0-rc.1: candidata en preparación; no apta para producción hasta completar la validación.** No se requiere un servicio alojado de NETWORLD. Un servidor VPN por panel; IPv4; interfaz en español e inglés.
+Panel autohospedado, libre y de código abierto para administrar WireGuard, con especial atención a cuotas de transferencia y autoservicio. **0.7.0-beta.1: beta en preparación; no apta para producción hasta completar la validación.** No se requiere un servicio alojado de NETWORLD. Un servidor VPN por panel; IPv4; interfaz en español e inglés.
 
-Self-hosted WireGuard administration with transfer quotas and a read-only peer portal. See [English quickstart](docs/ENGLISH.md). Release candidate source, not a production recommendation or a claim of independent security certification.
+Self-hosted WireGuard administration with transfer quotas and a read-only peer portal. See [English quickstart](docs/ENGLISH.md). Beta source, not a production recommendation or a claim of independent security certification.
 
 ## Funcionalidades / Features
 
@@ -22,11 +22,11 @@ Self-hosted WireGuard administration with transfer quotas and a read-only peer p
 
 ![Dashboard de NETWORLD VPN](docs/images/dashboard-beta5.png)
 
-Captura de la beta.5 con datos de prueba, no de la RC.1. Se conserva su diseño general.
+Captura de la beta.5 con datos de prueba, no de la beta actual. Se conserva su diseño general.
 
 ## Instalación rápida / Quickstart
 
-Ubuntu 24.04 LTS validado por el administrador en la beta.7. Ubuntu 26.04 LTS y ARM64 son objetivos pendientes de validación real. Docker Compose v2, módulo WireGuard y acceso autorizado al host. Consultar los requisitos de red, certificados y seguridad antes de comenzar. Utilizar una VM aislada para esta candidata.
+Ubuntu 24.04 LTS validado por el administrador en la beta.7. Ubuntu 26.04 LTS y ARM64 son objetivos pendientes de validación real. Docker Compose v2, módulo WireGuard y acceso autorizado al host. Consultar los requisitos de red, certificados y seguridad antes de comenzar. Utilizar una VM aislada para esta beta.
 
 Descargar un **release publicado** desde [Releases](https://github.com/networldcu/networld-vpn/releases), verificar su SHA-256 y procedencia. Leer el bootstrap antes de ejecutarlo. Para instalación limpia desde ZIP extraído, usar `sudo bash install.sh`; para instalación existente, `sudo bash upgrade.sh` desde el nuevo ZIP, solo si el manifiesto admite el origen. Nunca usar el instalador inicial para actualizar. El kit fuente de RC.1 construye imágenes locales y no constituye un release auditado. No usar imágenes candidate en producción.
 
@@ -43,12 +43,12 @@ Descargar un **release publicado** desde [Releases](https://github.com/networldc
 | Copias cifradas y restauración | [RESPALDOS.md](docs/RESPALDOS.md) |
 | Mantenimiento | [MANTENIMIENTO.md](docs/MANTENIMIENTO.md) |
 | Publicación y auditorías | [PUBLICAR-07.md](docs/PUBLICAR-07.md) |
-| Pruebas RC | [REVISION-070.md](docs/REVISION-070.md) |
+| Pruebas de la beta | [REVISION-070.md](docs/REVISION-070.md) |
 | English | [ENGLISH.md](docs/ENGLISH.md) |
 
 ## Seguridad / Security
 
-Leer [SECURITY.md](SECURITY.md). La beta.7 fue validada funcionalmente por el administrador en dos entornos Ubuntu 24.04, uno compartido con RouterOS. Su política admitía excepciones temporales de Debian, exclusivas de esa beta. RC.1 no las hereda. El flujo de publicación exige pip-audit y Trivy por digest y plataforma, además de inventarios SBOM. No se garantiza la ausencia de vulnerabilidades desconocidas; aún falta auditoría independiente. No enviar claves, tokens, QR ni datos de peers al reportar problemas.
+Leer [SECURITY.md](SECURITY.md). La beta.7 fue validada funcionalmente por el administrador en dos entornos Ubuntu 24.04, uno compartido con RouterOS. Esta beta autoriza las mismas excepciones temporales de Debian, exclusivamente para 0.6.0-beta.7 y 0.7.0-beta.1 hasta el 11/12/2026 UTC (fecha excluida). Las RC y estables no las admiten. El flujo de publicación exige pip-audit y Trivy por digest y plataforma, además de inventarios SBOM. No se garantiza la ausencia de vulnerabilidades desconocidas; aún falta auditoría independiente. No enviar claves, tokens, QR ni datos de peers al reportar problemas.
 
 Cuotas aproximadas por muestreo, no límites exactos ni sistema de facturación. IPv6, límites de velocidad, multiadministrador, multiserver y respaldos en caliente no están disponibles. Los controles de acceso a redes privadas corresponden al administrador.
 

@@ -1,10 +1,10 @@
 # English quickstart
 
-Release candidate source, not production-ready. Target hosts Ubuntu 24.04/26.04 LTS with WireGuard kernel support and Docker Engine + Compose v2. Use a dedicated disposable VM; review installer before running as root. Choose a non-overlapping RFC1918 IPv4 network, a valid public DNS name for the panel, and the endpoint. Public ACME mode requires reachable TCP 80/443 and valid DNS. Local CA or own PEM mode uses an alternate HTTPS port (8443 by default), no host 80/443 mapping, Compose >=2.24.4; WireGuard uses the selected UDP port. External proxy mode binds panel HTTP to host loopback, and requires a separately configured HTTPS proxy preserving Host. Keep the firewall enabled and review Docker port publication. Only manage networks you are authorized to administer.
+Beta source, not production-ready. Target hosts Ubuntu 24.04/26.04 LTS with WireGuard kernel support and Docker Engine + Compose v2. Use a dedicated disposable VM; review installer before running as root. Choose a non-overlapping RFC1918 IPv4 network, a valid public DNS name for the panel, and the endpoint. Public ACME mode requires reachable TCP 80/443 and valid DNS. Local CA or own PEM mode uses an alternate HTTPS port (8443 by default), no host 80/443 mapping, Compose >=2.24.4; WireGuard uses the selected UDP port. External proxy mode binds panel HTTP to host loopback, and requires a separately configured HTTPS proxy preserving Host. Keep the firewall enabled and review Docker port publication. Only manage networks you are authorized to administer.
 
 ```sh
-unzip networld-vpn-0.7.0-rc.1.zip
-cd networld-vpn-0.7.0-rc.1
+unzip networld-vpn-0.7.0-beta.1.zip
+cd networld-vpn-0.7.0-beta.1
 sudo bash install.sh
 cd /opt/networld-vpn
 sudo bash scripts/verify.sh
@@ -18,7 +18,7 @@ Cuotas y limitaciones / Quota limitations: [CUOTAS.md](CUOTAS.md).
 
 ## Publishing and updates
 
-For the existing repository, see [PUBLICAR-07.md](PUBLICAR-07.md). Before tagging, run Tests, Security audit and the full manual preflight (empty release_tag). RC.1 does not inherit beta.7 security exceptions. The three multi-architecture images must pass fresh audits and SBOM generation; public registry access and packaging are checked. Only then authorize a prerelease by pushing the annotated tag. Published packages pin image digests. The source kit builds locally and is not an audited release. Older bootstraps do not accept the rc suffix: download the new version-specific bootstrap after publication and review it before using it. Update discovery includes beta, rc and stable, or stable-only. No privileged commands are executed by the web panel. Real RC integration, ARM64, Ubuntu 26.04 and independent security audit are pending.
+For the existing repository, see [PUBLICAR-07.md](PUBLICAR-07.md). Before tagging, run Tests, Security audit and the full manual preflight (empty release_tag). This beta accepts only the exact previously reviewed beta.7 exceptions until 2026-12-11 UTC (exclusive). RC and stable releases do not accept them. The three multi-architecture images must pass fresh audits and SBOM generation; public registry access and packaging are checked. Only then authorize a prerelease by pushing the annotated tag. Published packages pin image digests. The source kit builds locally and is not an audited release. Older bootstraps do not accept the rc suffix: download the new version-specific bootstrap after publication and review it before using it. Update discovery includes beta, rc and stable, or stable-only. No privileged commands are executed by the web panel. Real RC integration, ARM64, Ubuntu 26.04 and independent security audit are pending.
 
 For local TLS, export only the public root certificate using `sudo bash /opt/networld-vpn/scripts/export-ca.sh`; verify its SHA-256 fingerprint independently before trusting it on authorized administration devices. Never disable certificate checks or distribute the CA private key. See [HTTPS.md](HTTPS.md). Custom PEM certificates require administrator renewal.
 

@@ -51,7 +51,7 @@ def test_live_quota_cards_and_filters(client):
 
 def test_brand_and_caddy_paths(client):
     for url in ('/login','/portal'):
-        r=client.get(url); assert 'mark.png?v=0.7.0-rc.1' in r.text and 'favicon.ico?v=0.7.0-rc.1' in r.text
+        r=client.get(url); assert 'mark.png?v=0.7.0-beta.1' in r.text and 'favicon.ico?v=0.7.0-beta.1' in r.text
     assert client.get('/static/mark.png').content.startswith(b'\x89PNG')
     assert client.get('/static/favicon.ico').content[:4]==b'\x00\x00\x01\x00'
     root=Path(__file__).resolve().parents[1]

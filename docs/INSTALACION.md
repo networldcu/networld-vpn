@@ -9,8 +9,8 @@ Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.7.0-rc.1.zip
-cd networld-vpn-0.7.0-rc.1
+unzip networld-vpn-0.7.0-beta.1.zip
+cd networld-vpn-0.7.0-beta.1
 less install.sh
 sudo bash install.sh
 ```
@@ -61,7 +61,7 @@ sudo bash scripts/backup.sh /root/nwv-lab.tar.gz
 sudo sha256sum /root/nwv-lab.tar.gz
 ```
 
-Restaurar únicamente una copia propia y confiable, con misma versión, configuración y volúmenes existentes; tomar primero una copia del estado actual. Se sobreescriben los datos de ambos volúmenes, y la operación no es atómica entre volúmenes. Si falla, conservar el stack detenido y repetir con la copia válida. No restaurar copias antiguas a un servicio público sin revisar revocaciones (pueden recuperar peers revocados). 
+Restaurar únicamente una copia propia y confiable, con misma versión, configuración y volúmenes existentes; tomar primero una copia del estado actual. Se sobreescriben los datos de ambos volúmenes, y la operación no es atómica entre volúmenes. Si falla, conservar el stack detenido y repetir con la copia válida. No restaurar copias antiguas a un servicio público sin revisar revocaciones (pueden recuperar peers revocados).
 
 ```sh
 cd /opt/networld-vpn

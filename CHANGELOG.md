@@ -1,9 +1,9 @@
-## 0.7.0-rc.1
+## 0.7.0-beta.1
 
 - Soporte de versiones RC en bootstrap, actualización e historial. Compatibilidad acumulativa hasta beta.7.
 - Publicación: tres trabajos paralelos con caché por componente, reutilización de Caddy por digest condicionado al contexto, preflight manual y trabajo final reintentable. Seis auditorías finales y SBOM CycloneDX.
 - Copiar comandos separados, notas de release escapadas, antigüedad del último respaldo correcto, documentación y plantillas de contribución.
-- Sin cambios al motor de cuotas, portal, datos ni dependencias de ejecución. No se heredan excepciones de seguridad de beta.7. RC pendiente de auditoría estricta e integración real.
+- Sin cambios al motor de cuotas, portal, datos ni dependencias de ejecución. Se autoriza para esta beta el conjunto exacto de excepciones de 0.6.0-beta.7, sin prorrogar su vencimiento (11/12/2026 UTC). RC y estable mantienen bloqueo estricto. Pendiente de CI y validación real.
 
 ## 0.6.0-beta.7
 - Security R5: remove pip and ensurepip after build-time dependency checks; retain patched setuptools and unchanged audit policy.
