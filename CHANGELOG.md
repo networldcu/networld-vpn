@@ -1,3 +1,18 @@
+## 0.7.0-beta.3 R2 (DEV)
+
+- DNS privado de Pi-hole configurado y comprobado sin sustituir registros existentes.
+- Primer peer administrativo opcional, CA pública descargable desde sesión autenticada y resumen de instalación.
+- Migración R1 → R2 conservando datos, exportación CA derivada tras recuperación, instrucciones para instalación nueva DEV con digest publicado de beta.2 y auditoría estricta.
+- Preguntas de instalación bilingües. Pruebas Docker reales pendientes.
+
+# 0.7.0-beta.3 — desarrollo
+
+- Dependencias asistidas, Pi-hole persistente en upgrade y copias frías, rotación de contraseña por consola.
+- Listado tabla/tarjetas, filtros, iconos, acciones masivas, tema automático, tasas por peer y enlaces de entrega de un uso.
+- PSK opcional y ACL IPv4 en el agente.
+- Actions Docker actualizadas, SHA-256 TXT adicional, guía DEV/PROD.
+- Pendientes: HTTPS privado de Pi-hole, rotación desde web y pruebas reales de red/migración.
+
 ## 0.7.0-beta.2 — revisión de seguridad R1 (sin nuevo tag)
 
 - Pi-hole derivado de la imagen oficial fijada por digest; requiere libxml2 >= 2.13.9-r5 en Alpine 3.24.
@@ -112,3 +127,9 @@
 
 - Initial WireGuard agent, panel, Docker Compose, Caddy/external proxy, CRUD, encrypted peer keys, QR/config downloads, current counters and backup/restore.
 - Validated by the administrator in an Ubuntu 24.04 lab with custom UDP port and NAT; not a stable release.
+
+### 0.7.0-beta.3 R1 (laboratorio)
+- Iconos de acciones compactos, símbolo de cuota propio, tema por icono, separación de filtros y controles de vista.
+- HTTPS nativo privado opcional de Pi-hole con autorización de peers por clave pública y CA dedicada.
+- Cambio de contraseña desde panel mediante broker local opcional, de operación única y sin Docker socket.
+- Actualización explícita de beta.3 original a R1 y rollback de revisión. Pendiente de pruebas reales.

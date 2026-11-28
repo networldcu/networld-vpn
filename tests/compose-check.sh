@@ -49,3 +49,17 @@ assert 'dns-addon' not in s['panel']['networks'] and set(p['networks'])=={'dns-a
 assert not p.get('privileged') and p['environment']['FTLCONF_dhcp_active']=='false'
 PY
 done
+
+# R1: private HTTPS overlay must not publish a new host port or grant Docker access.
+COMPOSE_PROFILES=caddy NWV_PIHOLE_HTTPS_DOMAIN=dns.example.org NWV_PIHOLE_WEB_PORTS=80,443s NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_PASSWORD=fixture-only NWV_PIHOLE_IMAGE=ghcr.io/networldcu/networld-vpn-pihole@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa docker compose -f docker-compose.yml -f compose.pihole-https.yml -f compose.pihole.yml --env-file "$work/env" config --format json > "$work/pihole-https.json"
+python3 - "$work/pihole-https.json" <<'PYCODE'
+import json,sys
+s=json.load(open(sys.argv[1]))['services']; p=s['pihole']
+assert [(x.get('host_ip'),int(x['published']),x['target']) for x in p['ports']]==[('127.0.0.1',18081,80)]
+assert p['environment']['FTLCONF_webserver_port']=='80,443s'
+assert p['environment']['FTLCONF_webserver_domain']=='dns.example.org'
+assert p['environment']['FTLCONF_webserver_tls_cert']=='/etc/pihole/nwv-admin.pem'
+assert s['agent']['environment']['NWV_PIHOLE_HTTPS_DOMAIN']=='dns.example.org'
+assert any(v['target']=='/run/nwv-pihole-control' and v['read_only'] for v in s['panel']['volumes'])
+assert all('docker.sock' not in str(v) for v in s['panel']['volumes'])
+PYCODE

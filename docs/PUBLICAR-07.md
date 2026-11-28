@@ -1,45 +1,36 @@
-# Preparar y publicar 0.7.0-beta.2
+# NETWORLD VPN 0.7.0-beta.3 — desarrollo y publicación
 
-Repositorio: https://github.com/networldcu/networld-vpn. No mover tags ni reutilizar un release publicado. Trabajar en un clon limpio de main, nunca en `/opt/networld-vpn` ni en un respaldo. El ZIP fuente no es un release aprobado. **Revisión R1: se mantienen las 53 entradas exactas de Debian para beta.7 y la serie 0.7.0-beta hasta el 11/12/2026 UTC, sin renovar vencimiento ni añadir CVE. Revisar los informes actuales. Pi-hole no admite excepciones.** Cualquier hallazgo bloqueante nuevo, parche disponible o excepción vencida impide publicar. No apta para producción. No crear la etiqueta hasta tener evidencia de preflight satisfactoria.
+**Kit fuente de laboratorio. No crear tag ni publicar release hasta resolver los pendientes de REVISION-073.md.** El repositorio público conserva las versiones y paquetes ya distribuidos. El release workflow únicamente autoriza `networldcu/networld-vpn`. DEV no publica imágenes ni releases oficiales. No copiar credenciales, secretos, volúmenes ni .env.
 
-## Integrar
-
-Subir ZIP y SHA-256 a `/root/github-release-070/`. Reutilizar el clon utilizado para beta.1, sin mover etiquetas. Verificar primero que esté limpio y al día.
-
-```bash
-cd /root/github-release-070 && \
-sha256sum -c networld-vpn-0.7.0-beta.2-security-r1.zip.sha256 && \
-unzip -o networld-vpn-0.7.0-beta.2-security-r1.zip && \
-cd nwv-publicacion-070 && \
-test "$(git remote get-url origin)" = https://github.com/networldcu/networld-vpn.git && \
-test "$(git branch --show-current)" = main && \
-test -z "$(git status --porcelain)" && \
-git pull --ff-only origin main && \
-cp -a ../networld-vpn-0.7.0-beta.2/. . && \
-test "$(cat VERSION)" = 0.7.0-beta.2 && \
-git add -A && git diff --cached --check && git diff --cached --stat
-```
-
-Verificar que no haya archivos sensibles. Revisar todo el diff. Confirmar cambios:
+## 1. Repositorio privado DEV
+Crear en GitHub un repositorio privado vacío `networldcu/networld-vpn-dev` (no fork público). No se ha creado desde este kit. Verificar los permisos y el coste/límite de Actions privadas. El clon de producción se mantiene separado. En la máquina de desarrollo, como administrador autorizado:
 
 ```bash
-git commit -m 'NETWORLD VPN 0.7.0-beta.2: patched Pi-hole and scoped beta policy' && git push origin main
+mkdir -p /root/github-release-073
+cd /root/github-release-073
+sha256sum -c networld-vpn-073-SHA256.txt
+unzip networld-vpn-0.7.0-beta.3.zip
+git clone https://github.com/networldcu/networld-vpn-dev.git nwv-dev-073
+cd nwv-dev-073
+cp -a ../networld-vpn-0.7.0-beta.3/. .
+test "$(cat VERSION)" = 0.7.0-beta.3
+git add -A
+git diff --cached --check
+git commit -m 'NETWORLD VPN 0.7.0-beta.3 development'
+git push -u origin HEAD:main
 ```
 
-## Preflight completo sin etiqueta
+Si DEV ya contiene código, clonar su rama main, revisar diferencias y aplicar sobre un estado limpio; no sobrescribir cambios ajenos. Ejecutar Tests, Security audit (report) y Pi-hole optional addon audit (manual) en DEV. No ejecutar release allí: está restringido a PROD. La auditoría independiente no publica imágenes oficiales. Para pruebas Docker del núcleo utilizar VM aislada; para activar Pi-hole se exige manifest del release auditado (en R2 se admite reutilizar el publicado de beta.2 para laboratorio, con auditoría nueva), no inventar digest ni usar tag mutable. Para probar la migración con Pi-hole ya activo, clonar la instalación beta.2 y sus volúmenes y usar el kit fuente revisado, preservando el digest instalado.
 
-En GitHub Actions → Tests y Security audit (report), revisar el último commit. Ejecutar también `Pi-hole optional addon audit` desde main. Si ambas auditorías pasan, abrir Publish beta or stable release → Run workflow → main. **Dejar release_tag vacío**; force_caddy desactivado por defecto. Este modo prueba el mismo flujo de compilación, digest, ocho auditorías, SBOM, acceso anónimo y empaquetado sin crear etiquetas oficiales ni un release. Las imágenes temporales candidate pueden ser visibles en GHCR; no son una distribución autorizada. Revisar los artefactos `audit-agent`, `audit-panel`, `audit-caddy`, `audit-pihole` y `release-python-audit`. Si falla un trabajo, descargar solo su informe y revisar los mensajes. No publicar una beta que no supere la política.
+## 2. Promoción posterior, solo tras validación y autorización
+Cuando todos los pendientes y pruebas de red/rollback estén resueltos, transferir el código revisado a una rama temporal del repositorio público, comparar el diff y promover a main. No transferir secretos ni historial de pruebas privadas automáticamente. Repetir Tests y Security audit del commit exacto en PROD y auditoría Pi-hole. Ejecutar `gh workflow run release.yml --ref main` sin tag para ensayo. Comprobar ocho auditorías, SBOM y acceso público de los cuatro paquetes. Solo entonces, tras autorización, crear tag anotado `v0.7.0-beta.3` en ese commit y subirlo. El tag activa publicación; ensayo en verde no crea release. Conservar tags anteriores. Nunca modificar tag ya publicado. La política de excepciones Debian no se amplía; vence 11/12/2026 UTC. Pi-hole no admite excepciones.
 
-Se paralelizan los cuatro trabajos de construcción/auditoría. La caché BuildKit tiene alcance por componente y no se utiliza `no-cache` para el release. Las auditorías se vuelven a realizar por digest; Security audit (report) en main conserva construcción fresca. Caddy puede reutilizar el digest aprobado de beta.7 solo si el contexto `caddy/` del tag anterior y el nuevo es idéntico y la etiqueta del registro resuelve exactamente al digest registrado. De lo contrario se construye nuevamente. `force_caddy` permite reconstruirlo en el preflight. Esta referencia de reutilización corresponde al digest observado por el administrador en la beta.7 instalada; no es una firma independiente.
+El release incluye SHA256.txt adicional y `.zip.sha256` para el bootstrap. El checksum del kit fuente es distinto del release publicado.
 
-## Publicación, solo tras aprobación
+## Revisión R1: actualizar el clon DEV existente
 
-Si Tests, Security audit y el preflight completo están verdes para el mismo commit, y se han revisado informes, confirmar antes de etiquetar. La etiqueta activa el workflow automático; se vuelven a escanear imágenes y comprobar evidencias, sin reutilizar informes de otro run. Las cuatro imágenes deben ser públicas en GHCR. El nuevo paquete `networld-vpn-pihole` puede crearse privado: cambiar su visibilidad a pública en la configuración del paquete antes de repetir solo el trabajo final. No crear el tag hasta que el preflight completo pase. La beta se publica como pre-release, no como estable. El flujo crea un borrador técnico durante la subida y lo publica automáticamente cuando termina. No hay intervención manual.
+No volver a clonar. Desde `/root/github-release-073`, verificar `sha256sum -c networld-vpn-073-R1-SHA256.txt`, extraer el ZIP R1 a directorio independiente. Entrar en `nwv-dev-073`; confirmar URL remota `https://github.com/networldcu/networld-vpn-dev.git`, rama main y estado limpio, ejecutar `git pull --ff-only origin main`, copiar `cp -a ../networld-vpn-0.7.0-beta.3-r1/. .`, `git add -A && git diff --cached --check && git diff --cached --stat`. Commit `NETWORLD VPN 0.7.0-beta.3 R1: compact UI and private Pi-hole management` y push main. No crear tag. Repetir Tests/Security audit del nuevo commit y Pi-hole audit manual. La política de excepciones sigue vigente únicamente hasta su fecha original. Verificar resultados de laboratorio antes de promover. No copiar ningún .env ni datos reales al repositorio.
 
-```bash
-git tag -a v0.7.0-beta.2 -m 'NETWORLD VPN 0.7.0-beta.2' && git push origin v0.7.0-beta.2
-```
+## R2 en DEV (procedimiento vigente)
 
-Si falla únicamente el trabajo final de distribución, usa Re-run failed jobs de esa misma ejecución; los trabajos exitosos no se reconstruyen. No se sobrescribe una etiqueta de imagen con un digest diferente ni se reemplaza un release público. Si se necesita cambiar código tras etiquetar, emitir una versión nueva en lugar de mover el tag. El modo manual con `release_tag` requiere que el tag corresponda al commit exacto de main. No repetir a ciegas ni publicar manualmente un borrador incompleto.
-
-Consultar [ACTUALIZACION.md](ACTUALIZACION.md) tras publicar. Los bootstrap anteriores a RC no entienden el sufijo rc; descargar el nuevo bootstrap directamente desde el release. No se necesita un token GHCR en el servidor de destino.
+Desde `/root/github-release-073`, verificar `sha256sum -c networld-vpn-073-R2-SHA256.txt`, extraer `networld-vpn-0.7.0-beta.3-r2.zip`. En `nwv-dev-073`, comprobar remoto DEV, rama main y estado limpio, `git pull --ff-only origin main`, copiar `cp -a ../networld-vpn-0.7.0-beta.3-r2/. .`, `git add -A && git diff --cached --check && git diff --cached --stat`. Commit `NETWORLD VPN 0.7.0-beta.3 R2: integrated first-run setup` y push main. No incluir manifest DEV, secretos ni datos reales. Ejecutar Tests, Security audit (report), Pi-hole optional addon audit. No crear tag ni ejecutar release en DEV. Probar R1 → R2 y VM limpia según INSTALACION.md. La reutilización del digest beta.2 para el laboratorio no sustituye las auditorías finales del release beta.3. Mantener PROD en beta.2 hasta autorización.

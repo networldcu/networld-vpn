@@ -8,8 +8,8 @@ elif dpkg-query -W -f='${Status}' docker-ce 2>/dev/null | grep -q 'install ok in
 else
   echo 'Unknown Docker installation. Install compatible Compose V2 manually; engine unchanged.'; exit 1
 fi
-read -rp "Install only $pkg using existing APT sources? [y/N]: " ans
-[[ $ans == [yY] ]] || exit 1
+read -rp "¿Instalar solo $pkg? / Install only $pkg using existing APT sources? [y/N]: " ans
+[[ $ans == [yYsS] ]] || exit 1
 apt-get update
 plan=$(LC_ALL=C apt-get -s install "$pkg")
 printf '%s\n' "$plan"

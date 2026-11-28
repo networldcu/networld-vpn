@@ -1,5 +1,8 @@
 """Bilingual event metadata, stable codes for CSV and filters."""
 LABELS={
+ 'pihole_access_change':('security','info','Permisos privados de Pi-hole modificados','Pi-hole private permissions changed'),
+ 'pihole_password_change':('security','info','Contraseña de Pi-hole modificada','Pi-hole password changed'),
+ 'pihole_password_unconfirmed':('security','warning','Cambio de contraseña de Pi-hole sin confirmar','Pi-hole password change unconfirmed'),
  'quota_bonus':('quota','info','Bonificación asignada','Bonus granted'),
  'quota_renew_early':('quota','info','Renovación anticipada solicitada','Early renewal requested'),
  'quota_event_renew_early':('quota','info','Renovación anticipada aplicada','Early renewal applied'),

@@ -5,6 +5,7 @@ services:
       NWV_PIHOLE_ENABLED: '1'
       NWV_PIHOLE_TARGET: ${NWV_PIHOLE_TARGET:?required}
       NWV_PIHOLE_SUBNET: ${NWV_PIHOLE_SUBNET:?required}
+      NWV_PIHOLE_HTTPS_DOMAIN: ${NWV_PIHOLE_HTTPS_DOMAIN:-}
     networks:
       vpn-egress:
         gw_priority: 100
@@ -13,6 +14,9 @@ services:
     environment:
       NWV_PIHOLE_ENABLED: '1'
       NWV_PIHOLE_ADMIN_PORT: ${NWV_PIHOLE_ADMIN_PORT:-18081}
+      NWV_PIHOLE_HTTPS_DOMAIN: ${NWV_PIHOLE_HTTPS_DOMAIN:-}
+    volumes:
+      - /var/lib/networld-vpn/pihole-control:/run/nwv-pihole-control:ro
   pihole:
     image: ${NWV_PIHOLE_IMAGE:?audited Pi-hole image digest required}
     pull_policy: never
@@ -23,7 +27,7 @@ services:
       FTLCONF_dns_listeningMode: LOCAL
       FTLCONF_dns_upstreams: ${NWV_PIHOLE_UPSTREAMS:-1.1.1.1;1.0.0.1}
       FTLCONF_dhcp_active: 'false'
-      FTLCONF_webserver_port: '80'
+      FTLCONF_webserver_port: ${NWV_PIHOLE_WEB_PORTS:-80}
       FTLCONF_webserver_api_password: ${NWV_PIHOLE_PASSWORD:?required}
       FTLCONF_ntp_ipv4_active: 'false'
       FTLCONF_ntp_ipv6_active: 'false'

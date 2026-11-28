@@ -9,8 +9,8 @@ Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.7.0-beta.2.zip
-cd networld-vpn-0.7.0-beta.2
+unzip networld-vpn-0.7.0-beta.3.zip
+cd networld-vpn-0.7.0-beta.3
 less install.sh
 sudo bash install.sh
 ```
@@ -97,8 +97,26 @@ Tras instalar, ejecutar `bash scripts/maintenance.sh check` desde `/opt/networld
 
 ## Complemento Pi-hole
 
-La instalación del núcleo funciona sin Pi-hole. Si se elige el complemento al final del asistente, requiere Docker Engine >=28, Compose >=2.33.1 y Trivy; no modifica los paquetes del host automáticamente. Antes de desinstalar el núcleo, exportar Pi-hole mediante Teleporter y desactivar el complemento siguiendo [PIHOLE.md](PIHOLE.md). El volumen `networld-vpn_pihole-data` se conserva tras desactivarlo y no está incluido en el respaldo del núcleo. No borrarlo sin respaldo y confirmación explícita.
+La instalación del núcleo funciona sin Pi-hole. Si se elige el complemento al final del asistente, requiere Docker Engine >=28, Compose >=2.33.1 y Trivy; ofrece instalar Buildx y Trivy faltantes después de comprobar APT y obtener autorización. Antes de desinstalar el núcleo, exportar Pi-hole mediante Teleporter y desactivar el complemento siguiendo [PIHOLE.md](PIHOLE.md). El volumen `networld-vpn_pihole-data` se conserva tras desactivarlo y se incluye en las copias frías cuando está habilitado. No borrarlo sin respaldo y confirmación explícita.
 
-## Nota de seguridad R1 (0.7.0-beta.2)
+## Nota de seguridad heredada de beta.2 R1
 
-Pi-hole sigue siendo opcional. Solo se habilita desde un ZIP publicado con digest auditado en `release-images.json`; no se permite usar directamente la imagen oficial vulnerable ni un tag mutable. Consultar [PIHOLE.md](PIHOLE.md). Antes de actualizar o revertir el núcleo, desactivar el addon siguiendo esa guía y reconfigurar todos los clientes afectados. Conservar Teleporter y respaldo cifrado.
+Pi-hole sigue siendo opcional. Solo se habilita desde un ZIP publicado con digest auditado en `release-images.json`; no se permite usar directamente la imagen oficial vulnerable ni un tag mutable. Consultar [PIHOLE.md](PIHOLE.md). La actualización desde beta.2 conserva el addon activo, sus datos y su digest. Para rollback a beta.2 desde un respaldo de beta.3, el estado del addon debe coincidir. Conservar Teleporter y respaldo cifrado.
+
+## Beta.3 R1 (histórico)
+
+Las instalaciones nuevas que elijan Pi-hole pueden habilitar HTTPS privado y el broker de contraseña como opciones adicionales del mismo asistente. Se mantiene la activación posterior para instalaciones existentes (ver PIHOLE.md). Para desinstalación/rollback desactivar el broker antes de retirar el código. El ZIP fuente no contiene una imagen Pi-hole publicada de beta.3; la activación en un servidor completamente nuevo necesita el manifest del release oficial auditado (en R2 se admite la prueba DEV explícita descrita abajo). No publicar hasta aprobar pruebas. Para laboratorio con Pi-hole activo partir de un clon de beta.2/3.
+
+## R2: instalación inicial integral (guía vigente)
+
+Después de publicar el release oficial (todavía no disponible en DEV), descargar y revisar el bootstrap `networld-vpn-0.7.0-beta.3.bootstrap.sh` desde la página de Releases de `networldcu/networld-vpn`. Ejecutar una sola vez:
+
+```bash
+sudo bash networld-vpn-0.7.0-beta.3.bootstrap.sh 0.7.0-beta.3 install
+```
+
+Responder a las confirmaciones de dependencias y despliegue, elegir configuración del núcleo. Si se desea Pi-hole, contestar `s` o `y` a la opción del complemento, introducir la subred, puerto administrativo local y DNS ascendentes; confirmar `ENABLE` después de la auditoría. Elegir HTTPS privado, introducir el FQDN y confirmar `HTTPS`; el asistente añade y prueba el registro local, exporta la CA y ofrece el primer peer administrativo. Elegir si se habilita el cambio de contraseña desde el panel y confirmar `CONTROL`. Al final se imprimen la URL del panel, la URL privada y la huella pública si se confirma la CA. Si una operación no se confirma, leer el aviso; el núcleo permanece desplegado. No se imprime la clave del peer. Descargar QR/.conf y la CA desde el panel autenticado. Importar el perfil, verificar/importar la CA y conectar. DNS público/NAT del panel y confianza de certificados del dispositivo siguen siendo responsabilidad del administrador. No usar un dominio ya utilizado por otro servicio.
+
+### Prueba nueva en DEV sin release beta.3
+
+En una VM limpia y aislada, utilizar el ZIP R2 revisado, no los servidores de producción. Para probar Pi-hole antes de publicar, descargar los archivos **oficiales publicados de beta.2** desde https://github.com/networldcu/networld-vpn/releases/tag/v0.7.0-beta.2 (ZIP y `.zip.sha256`). Revisar origen, verificar checksum y extraer el ZIP beta.2. Copiar solo `release-images.json` de ese kit a `dev-pihole-release.json` dentro del directorio R2 extraído. No renombrarlo como manifest beta.3, no fabricarlo, no incorporarlo a Git. El instalador compilará el núcleo localmente y volverá a escanear las dos arquitecturas del digest publicado de Pi-hole beta.2. Este camino solo se admite en la rama beta.3 de fuentes, y nunca sustituye el manifest oficial si existe. Ejecutar `sudo bash install.sh` desde R2. La prueba no certifica las imágenes futuras de beta.3; la publicación real debe seguir sus auditorías completas. Para probar sin Pi-hole no se requiere ese archivo. Consultar PIHOLE.md y REVISION-073-R2.md.

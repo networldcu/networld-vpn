@@ -1,10 +1,11 @@
-"""Privileged network worker. Only public keys cross the local socket."""
+"""Privileged network worker. Public keys and optional PSKs cross the restricted local socket."""
 import base64, ipaddress, json, os, pathlib, socketserver, subprocess, tempfile, time, signal, socket, struct, secrets
 from ledger import Ledger
 from quota import Quotas, validate_policy
 from telemetry import Telemetry
 telemetry=Telemetry()
 quota_snapshot=None
+applied_policy=None
 
 DATA = pathlib.Path('/data')
 SOCK = '/run/nwv/agent.sock'
@@ -29,9 +30,16 @@ def validate(peers):
     if not isinstance(peers,list) or len(peers)>4096: raise ValueError('invalid peers')
     keys=set(); ips=set()
     for p in peers:
-        if not isinstance(p,dict) or set(p)!={'public','ip'} or not key_ok(p['public']): raise ValueError('invalid peer')
+        if not isinstance(p,dict) or not {'public','ip'}<=set(p) or set(p)-{'public','ip','psk','acl','pihole_admin'} or not key_ok(p['public']): raise ValueError('invalid peer')
         ip=ipaddress.IPv4Address(p['ip'])
+        if not isinstance(p['ip'],str) or str(ip)!=p['ip']: raise ValueError('invalid address')
         if ip not in NET or ip in (NET.network_address, NET.broadcast_address,SERVER) or p['public'] in keys or ip in ips: raise ValueError('invalid or duplicate address/key')
+        if 'psk' in p and (not key_ok(p['psk']) or base64.b64decode(p['psk'])==bytes(32)): raise ValueError('invalid PSK')
+        if 'pihole_admin' in p and type(p['pihole_admin']) is not bool: raise ValueError('invalid Pi-hole admin permission')
+        if 'acl' in p:
+            if not isinstance(p['acl'],list) or not 1<=len(p['acl'])<=32: raise ValueError('invalid ACL')
+            for net in p['acl']:
+                if not isinstance(net,str) or str(ipaddress.IPv4Network(net))!=net: raise ValueError('invalid ACL CIDR')
         keys.add(p['public']); ips.add(ip)
     return peers
 
@@ -40,9 +48,40 @@ def apply(peers):
     # syncconf preserves sessions of unchanged peers. No shell or arbitrary commands.
     key=(DATA/'server.key').read_text().strip()
     conf=f'[Interface]\nPrivateKey = {key}\nListenPort = {PORT}\n'
-    for p in peers: conf+=f"\n[Peer]\nPublicKey = {p['public']}\nAllowedIPs = {p['ip']}/32\n"
+    for p in peers:
+        conf+=f"\n[Peer]\nPublicKey = {p['public']}\nAllowedIPs = {p['ip']}/32\n"
+        conf+=f"PresharedKey = {p.get('psk') or base64.b64encode(bytes(32)).decode()}\n"
+    # Fail closed during key/address/policy changes.
+    apply_acl([])
     with tempfile.NamedTemporaryFile(mode='w',dir=DATA) as f:
         f.write(conf); f.flush(); run('wg','syncconf','wg0',f.name)
+    apply_acl(peers)
+
+def acl_rules(peers):
+    validate(peers)
+    rules=['*filter','-F NWV_PEER_ACL']
+    target=str(ipaddress.IPv4Address(os.environ['NWV_PIHOLE_TARGET'])) if os.getenv('NWV_PIHOLE_ENABLED')=='1' else None
+    # Restrict management before the ordinary per-peer ACL can return.
+    if target and os.getenv('NWV_PIHOLE_HTTPS_DOMAIN'):
+        for p in peers:
+            if p.get('pihole_admin') is True:
+                rules.append(f"-A NWV_PEER_ACL -s {p['ip']}/32 -d {target}/32 -p tcp --dport 443 -m conntrack --ctorigdst {SERVER} --ctorigdstport 443 -j RETURN")
+        rules.append(f'-A NWV_PEER_ACL -d {target}/32 -p tcp --dport 443 -j DROP')
+    for p in peers:
+        source=p['ip']+'/32'
+        if 'acl' not in p:
+            rules.append(f'-A NWV_PEER_ACL -s {source} -j RETURN')
+            continue
+        if target:
+            for proto in ('tcp','udp'):
+                rules.append(f'-A NWV_PEER_ACL -s {source} -d {target}/32 -p {proto} --dport 53 -m conntrack --ctorigdst {SERVER} -j RETURN')
+        for net in p['acl']: rules.append(f'-A NWV_PEER_ACL -s {source} -d {net} -j RETURN')
+    rules+=['-A NWV_PEER_ACL -j DROP','COMMIT','']
+    return '\n'.join(rules)
+
+def apply_acl(peers):
+    # Atomic transaction in the dedicated agent network namespace, no host rules.
+    run('iptables-restore','--wait','--noflush',stdin=acl_rules(peers))
 
 def identities(raw):
     if not isinstance(raw,dict) or len(raw)>4096: raise ValueError('invalid identities')
@@ -71,14 +110,17 @@ def apply_linked(state):
     for pid,policy in state.get('linked',{}).items(): quotas.ensure(int(pid),policy,ids)
 
 def enforce(sample=True):
-    global quota_snapshot
+    global quota_snapshot, applied_policy
     if sample: ledger.record(stats()['peers'])
     ids=identities(desired['identities']); q=quotas.evaluate(ids)
     denied={k for pid,keys in ids.items() if q.get(pid,{}).get('blocked') or (desired.get('expiry',{}).get(str(pid),0) and desired['expiry'][str(pid)]<=time.time()) for k in keys}
     effective=[p for p in desired['peers'] if p['public'] not in denied]
     current=stats()['peers']
-    if {p['public']:p['ip']+'/32' for p in effective}!={k:v['allowed'] for k,v in current.items()}:
-        apply(effective); ledger.record(stats()['peers'])
+    # Track the desired policy without including PSKs in stats or logs.
+    import hashlib
+    policy=hashlib.sha256(json.dumps(effective,sort_keys=True).encode()).digest()
+    if policy!=applied_policy or {p['public']:p['ip']+'/32' for p in effective}!={k:v['allowed'] for k,v in current.items()}:
+        apply(effective); applied_policy=policy; ledger.record(stats()['peers'])
     quota_snapshot=q
     return q
 
@@ -92,6 +134,11 @@ def configure_firewall():
     run('iptables','-t','nat','-F','POSTROUTING')
     run('iptables','-t','nat','-F','PREROUTING')
     run('iptables','-P','FORWARD','DROP')
+    # The custom chain may survive an agent process restart within a container.
+    try: run('iptables','-S','NWV_PEER_ACL')
+    except subprocess.CalledProcessError: run('iptables','-N','NWV_PEER_ACL')
+    apply_acl([])
+    run('iptables','-A','FORWARD','-i','wg0','-j','NWV_PEER_ACL')
     if os.getenv('NWV_PIHOLE_ENABLED')=='1':
         target=str(ipaddress.IPv4Address(os.environ['NWV_PIHOLE_TARGET']))
         subnet=ipaddress.IPv4Network(os.environ['NWV_PIHOLE_SUBNET'])
@@ -102,6 +149,9 @@ def configure_firewall():
             run('iptables','-t','nat','-A','PREROUTING','-i','wg0','-s',str(NET),'-d',str(SERVER),'-p',proto,'--dport','53','-j','DNAT','--to-destination',target)
             # Only traffic originally addressed to the tunnel DNS gateway may reach Pi-hole.
             run('iptables','-A','FORWARD','-i','wg0','-o',dev,'-s',str(NET),'-d',target,'-p',proto,'--dport','53','-m','conntrack','--ctorigdst',str(SERVER),'-j','ACCEPT')
+        if os.getenv('NWV_PIHOLE_HTTPS_DOMAIN'):
+            run('iptables','-t','nat','-A','PREROUTING','-i','wg0','-s',str(NET),'-d',str(SERVER),'-p','tcp','--dport','443','-j','DNAT','--to-destination',target)
+            run('iptables','-A','FORWARD','-i','wg0','-o',dev,'-s',str(NET),'-d',target,'-p','tcp','--dport','443','-m','conntrack','--ctorigdst',str(SERVER),'--ctorigdstport','443','-j','ACCEPT')
         run('iptables','-A','FORWARD','-i',dev,'-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
         run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-d',target,'-o',dev,'-j','MASQUERADE')
         run('iptables','-A','FORWARD','-i','wg0','-d',str(subnet),'-j','DROP')

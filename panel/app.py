@@ -1,7 +1,9 @@
-import csv, decimal
+import csv, decimal, hashlib, re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import asyncio, contextlib, getpass, hmac, io, json, os, secrets, socket, sqlite3, sys, time
 from pathlib import Path
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 from fastapi import FastAPI, Request, HTTPException
@@ -21,7 +23,7 @@ import events as event_meta
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.7.0-beta.2'
+VERSION='0.7.0-beta.3'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -41,7 +43,15 @@ def call(op, **data):
 
 def desired():
     with m.db() as c:
-        return [dict(r) for r in c.execute('SELECT public,ip FROM peers WHERE enabled=1 ORDER BY id')]
+        result=[]
+        pihole_admins=m.pihole_admin_keys(c)
+        for r in c.execute('SELECT public,ip,psk,acl FROM peers WHERE enabled=1 ORDER BY id'):
+            item={'public':r['public'],'ip':r['ip']}
+            if r['psk']: item['psk']=m.cipher().decrypt(r['psk'].encode()).decode()
+            if r['acl']: item['acl']=[x.strip() for x in r['acl'].split(',')]
+            if r['public'] in pihole_admins: item['pihole_admin']=True
+            result.append(item)
+        return result
 
 def sync():
     with m.db() as c:
@@ -102,7 +112,7 @@ async def headers(request,call_next):
     r=await call_next(request)
     for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
     # Read-only polling must not reissue a stale session cookie after logout or a settings change.
-    if request.url.path in ('/dashboard/live','/statistics/live') and 'set-cookie' in r.headers: del r.headers['set-cookie']
+    if (request.url.path in ('/dashboard/live','/statistics/live') or request.url.path.endswith('/rates')) and 'set-cookie' in r.headers: del r.headers['set-cookie']
     if request.url.path=='/portal' or request.url.path.startswith('/portal/'):
         r.raw_headers=[(k,v) for k,v in r.raw_headers if not (k.lower()==b'set-cookie' and v.startswith(b'nwv_session='))]
     return r
@@ -153,7 +163,7 @@ def require(req):
     if not auth(req): raise HTTPException(401,'Authentication required')
 
 async def checked(req):
-    form=await req.form(max_fields=110 if req.url.path=='/profiles/bulk' else 30,max_files=0)
+    form=await req.form(max_fields=110 if req.url.path in ('/profiles/bulk','/peers/bulk','/services/pihole/access') else 30,max_files=0)
     if not hmac.compare_digest(str(form.get('csrf','')),csrf(req)): raise HTTPException(403,'Invalid CSRF token')
     return form
 
@@ -269,12 +279,12 @@ def quota_overview(rows, policies, confirmed, now):
 @app.get('/')
 @app.get('/peers')
 @app.get('/dashboard/live')
-async def dashboard(req:Request,category:str='',page:int=1):
+async def dashboard(req:Request,category:str='',page:int=1,qtext:str='',status:str='',dns_mode:str='',sort:str='name'):
     live=req.url.path=='/dashboard/live'
     if not auth(req):
         if live: raise HTTPException(401,'Authentication required')
         return redirect('/login')
-    with m.db() as c: rows=[dict(r) for r in c.execute('SELECT id,name,description,ip,public,enabled,created,category,expires FROM peers ORDER BY category COLLATE NOCASE,name COLLATE NOCASE,id')]
+    with m.db() as c: rows=[dict(r) for r in c.execute('SELECT id,name,description,ip,public,enabled,created,category,expires,dns_mode,profile_id FROM peers ORDER BY category COLLATE NOCASE,name COLLATE NOCASE,id')]
     categories=sorted({p['category'] for p in rows if p['category']})
     if req.url.path=='/peers' and category: rows=[p for p in rows if p['category']==category]
     try: state=await asyncio.to_thread(call,'stats')
@@ -310,8 +320,20 @@ async def dashboard(req:Request,category:str='',page:int=1):
     total_rate=tele.get('totals') if fresh else None
     chart_max=max([0.001]+[v for point in series for v in point[1:] if v is not None])
     pager=None
-    if req.url.path=='/peers': rows,pager=paginate(rows,page,{'category':category})
-    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,pager=pager,quota_known=quota_known,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
+    if req.url.path=='/peers':
+        qtext=qtext[:160].strip(); needle=qtext.casefold()
+        if needle: rows=[p for p in rows if any(needle in str(p[k]).casefold() for k in ('name','ip','description','category'))]
+        if dns_mode in ('pihole','default','custom'): rows=[p for p in rows if p['dns_mode']==dns_mode]
+        if status=='enabled': rows=[p for p in rows if p['enabled']]
+        elif status=='disabled': rows=[p for p in rows if not p['enabled']]
+        elif status in ('recent','expired','quota_blocked'): rows=[p for p in rows if p[status]]
+        if sort=='usage': rows.sort(key=lambda p: (-sum(history_by_id.get(p['id'],(0,0))),p['id']))
+        elif sort=='expiry': rows.sort(key=lambda p:(p['expires'] or 2**63,p['id']))
+        elif sort=='created': rows.sort(key=lambda p:(p['created'],p['id']),reverse=True)
+        elif sort=='ip': rows.sort(key=lambda p:tuple(map(int,p['ip'].split('.'))))
+        else: sort='name'; rows.sort(key=lambda p:(p['name'].casefold(),p['id']))
+        rows,pager=paginate(rows,page,dict(category=category,qtext=qtext,status=status,dns_mode=dns_mode,sort=sort))
+    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,pager=pager,quota_known=quota_known,categories=categories,category=category,qtext=qtext,status=status,dns_mode=dns_mode,sort=sort,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=False,dashboard_live=req.url.path=='/',metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
 
 @app.get('/peers/new')
 def new(req:Request):
@@ -334,14 +356,15 @@ async def save(req:Request):
             if f.get('id'): pid=int(f['id'])
             current=peer(pid) if pid else None
             with m.db() as c:
-                c.execute('BEGIN IMMEDIATE'); vals=m.fields(c,f,current); dns_mode=m.dns_choice(f,current)
+                c.execute('BEGIN IMMEDIATE'); vals=m.fields(c,f,current); dns_mode=m.dns_choice(f,current); psk,acl=m.peer_security(f,current)
                 category=str(f.get('category','')).strip(); expiry=str(f.get('expiry_value','')); expires=int(datetime.strptime(expiry,'%Y-%m-%dT%H:%M').replace(tzinfo=ZoneInfo(zone_name())).timestamp()) if expiry else 0
                 if len(category)>80 or expires<0: raise ValueError('invalid expiry/category')
                 if pid:
-                    c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,pid))
+                    c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,pid)); c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,))
                     c.execute('UPDATE peers SET name=?,description=?,ip=?,routes=?,dns=?,mtu=?,keepalive=? WHERE id=?',(*vals,pid)); audit(c,'edit',pid); c.execute('UPDATE peer_history SET name=? WHERE peer_id=?',(vals[0],pid)); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,pid))
                 else:
                     private,public=m.keys(); cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public) VALUES(?,?,?,?,?,?,?,?,?)',(*vals,private,public)); audit(c,'create',cur.lastrowid); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,cur.lastrowid,vals[0])); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,cur.lastrowid)); c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,cur.lastrowid)); portal.issue(c,cur.lastrowid); audit(c,'portal_issued',cur.lastrowid)
+                c.execute('UPDATE peers SET psk=?,acl=? WHERE id=?',(psk,acl,pid or cur.lastrowid))
         except (ValueError, sqlite3.IntegrityError):
             return render(req,'edit.html',p=dict(f),pid=pid,message=tr(req,'Datos no válidos o IP duplicada.','Invalid data or duplicate IP.'))
         await sync_message(req)
@@ -360,7 +383,28 @@ async def action(req:Request,pid:int):
             elif op=='rotate':
                 private,public=m.keys(); c.execute('UPDATE peers SET private=?,public=? WHERE id=?',(private,public,pid)); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,pid,old['name']))
             else: c.execute('UPDATE peers SET enabled=? WHERE id=?',(int(op=='enable'),pid))
-            audit(c,op,pid,name=old['name'])
+            c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,)); audit(c,op,pid,name=old['name'])
+        await sync_message(req)
+    return redirect('/peers')
+
+@app.post('/peers/bulk')
+async def bulk_peers(req:Request):
+    require(req); f=await checked(req); op=f.get('action')
+    try: ids=sorted({int(v) for v in f.getlist('peer_ids')})
+    except ValueError: raise HTTPException(400,'Invalid peer IDs')
+    category=str(f.get('category','')).strip()
+    if not 1<=len(ids)<=50 or min(ids)<=0 or op not in ('enable','disable','category','delete') or len(category)>80 or f.get('confirm')!='yes': raise HTTPException(400,'Invalid or unconfirmed bulk operation')
+    async with lock:
+        with m.db() as c:
+            c.execute('BEGIN IMMEDIATE')
+            for pid in ids:
+                old=c.execute('SELECT name FROM peers WHERE id=?',(pid,)).fetchone()
+                if not old: raise HTTPException(409,'Selection changed; reload')
+                if op=='delete':
+                    portal.revoke(c,pid); c.execute('DELETE FROM peers WHERE id=?',(pid,)); c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,))
+                elif op=='category': c.execute('UPDATE peers SET category=? WHERE id=?',(category,pid))
+                else: c.execute('UPDATE peers SET enabled=? WHERE id=?',(int(op=='enable'),pid))
+                c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,)); audit(c,'bulk_'+op,pid,name=old['name'])
         await sync_message(req)
     return redirect('/peers')
 
@@ -380,6 +424,7 @@ async def portal_change(req:Request,pid:int):
     if op not in ('issue','revoke') or f.get('confirm')!='yes': raise HTTPException(400,'Confirmation required')
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
+        c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,))
         if op=='issue': key=portal.issue(c,pid); audit(c,'portal_issued',pid)
         else: portal.revoke(c,pid); audit(c,'portal_revoked',pid); key=None
     return render(req,'portal_admin.html',p=p,enabled=op=='issue',portal_url=portal_url(),key=key)
@@ -458,6 +503,46 @@ async def exported(pid,for_qr=False):
         settings=m.comment_settings(c); key=portal.recover(c,pid)
         try: return m.comment_header(p,settings,portal_url(),key,VERSION,for_qr)+m.config(p,state['public'])
         except ValueError: raise HTTPException(409,'Configured DNS unavailable; edit peer or enable Pi-hole')
+
+@app.post('/peers/{pid}/delivery')
+async def delivery_issue(req:Request,pid:int):
+    require(req); f=await checked(req)
+    op=f.get('action')
+    if op not in ('issue','revoke'): raise HTTPException(400,'Invalid operation')
+    async with lock:
+        p=peer(pid)
+        token=None
+        if op=='issue':
+            try: minutes=int(f.get('minutes','15'))
+            except ValueError: raise HTTPException(400,'Invalid expiry')
+            if not 1<=minutes<=1440 or not p['enabled']: raise HTTPException(400,'Invalid expiry or suspended peer')
+            cfg=await exported(pid); token=secrets.token_urlsafe(32)
+        with m.db() as c:
+            c.execute('DELETE FROM delivery_links WHERE pid=? OR expires<=?',(pid,int(time.time())))
+            if token: c.execute('INSERT INTO delivery_links VALUES(?,?,?,?)',(portal.digest(token),pid,int(time.time())+minutes*60,hashlib.sha256(cfg.encode()).hexdigest()))
+            audit(c,'delivery_'+op,pid)
+    return render(req,'delivery_admin.html',p=p,link=portal_url().removesuffix('/portal')+'/delivery#'+token if token else None)
+
+@app.get('/delivery')
+def delivery_page(req:Request):
+    return render(req,'delivery.html')
+
+@app.post('/delivery')
+async def delivery_redeem(req:Request):
+    f=await req.form(max_fields=2,max_files=0); token=f.get('token','')
+    if not portal.valid(token): raise HTTPException(404,'Invalid or expired link')
+    async with lock:
+        with m.db() as c:
+            row=c.execute('SELECT * FROM delivery_links WHERE digest=? AND expires>?',(portal.digest(token),int(time.time()))).fetchone()
+        if not row: raise HTTPException(404,'Invalid or expired link')
+        pid=row['pid']; p=peer(pid)
+        if not p['enabled'] or (p['expires'] and p['expires']<=time.time()): raise HTTPException(404,'Invalid or expired link')
+        cfg=await exported(pid)
+        if not hmac.compare_digest(row['config_digest'],hashlib.sha256(cfg.encode()).hexdigest()): raise HTTPException(409,'Configuration changed; request a new link')
+        with m.db() as c:
+            if c.execute('DELETE FROM delivery_links WHERE digest=? AND expires>?',(portal.digest(token),int(time.time()))).rowcount!=1: raise HTTPException(404,'Invalid or expired link')
+            audit(c,'delivery_redeemed',pid,actor='delivery')
+    return Response(cfg,media_type='application/octet-stream',headers={'Content-Disposition':f'attachment; filename="peer-{pid}.conf"'})
 
 @app.get('/peers/{pid}/download')
 async def download(req:Request,pid:int):
@@ -591,7 +676,10 @@ def create_admin():
 @app.post('/theme')
 async def theme(req:Request):
     f=await checked(req)
-    if f.get('theme') in ('dark','light'): req.session['theme']=f['theme']
+    if f.get('theme') in ('dark','light','auto'): req.session['theme']=f['theme']
+    return_to=str(f.get('return_to',''))
+    if auth(req) and re.fullmatch(r'/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]*',return_to) and not return_to.startswith('//'):
+        return redirect(return_to)
     return redirect('/' if auth(req) else '/login')
 
 async def history_data(days=7,start=None,end=None,zone=None,filter_id=None):
@@ -631,6 +719,15 @@ async def get_period(period,start,end,filter_id):
         if period in ('1','7','30'): return await history_data(int(period),zone=zone,filter_id=filter_id)
         raise ValueError()
     except (ValueError,OverflowError): raise HTTPException(400,'Invalid period (1–366 days)')
+
+@app.get('/peers/{pid}/rates')
+async def peer_rates(req:Request,pid:int):
+    require(req); p=peer(pid)
+    try: state=await asyncio.to_thread(call,'stats')
+    except (OSError,ValueError,RuntimeError): raise HTTPException(503,'Agent unavailable')
+    tele=state.get('telemetry',{}); ts=tele.get('ts')
+    rate=tele.get('rates',{}).get(p['public']) if ts and 0<=time.time()-ts<=20 else None
+    return {'ts':ts,'upload':rate[0] if rate else None,'download':rate[1] if rate else None}
 
 @app.get('/statistics/live')
 @app.get('/statistics')
@@ -702,6 +799,48 @@ async def save_config_files(req:Request):
         c.executemany('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[('conf_'+k,v) for k,v in values.items()]); audit(c,'config_file_settings')
     return redirect('/settings/config-files')
 
+def pihole_control_ready():
+    try: return Path('/run/nwv-pihole-control/control.sock').is_socket()
+    except OSError: return False
+
+PIHOLE_CA=Path('/exports/pihole-ca.crt')
+
+def public_pihole_ca():
+    if not m.pihole_enabled() or not m.pihole_https_domain(): return None
+    try:
+        if PIHOLE_CA.is_symlink() or not PIHOLE_CA.is_file() or PIHOLE_CA.stat().st_size>16384: return None
+        data=PIHOLE_CA.read_bytes()
+        if data.count(b"-----BEGIN CERTIFICATE-----")!=1 or data.count(b"-----END CERTIFICATE-----")!=1 or b"PRIVATE KEY" in data: return None
+        cert=x509.load_pem_x509_certificate(data)
+        if not cert.extensions.get_extension_for_class(x509.BasicConstraints).value.ca: return None
+        if cert.not_valid_after_utc<=datetime.now(timezone.utc): return None
+        return cert.public_bytes(serialization.Encoding.PEM),cert.fingerprint(hashes.SHA256()).hex()
+    except (OSError,ValueError,x509.ExtensionNotFound): return None
+
+@app.get('/services/pihole/ca')
+def download_pihole_ca(req:Request):
+    require(req)
+    result=public_pihole_ca()
+    if result is None: raise HTTPException(404,'CA not confirmed')
+    return Response(result[0],media_type='application/x-pem-file',headers={'Content-Disposition':'attachment; filename="pihole-ca.crt"'})
+
+def first_pihole_admin():
+    if not m.pihole_enabled() or not m.pihole_https_domain() or not public_pihole_ca(): raise ValueError('Private HTTPS and CA required')
+    # Invoked explicitly by root on a fresh installation, never a public endpoint.
+    with m.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if c.execute('SELECT COUNT(*) FROM peers').fetchone()[0]: raise ValueError('Peers already exist; authorize one in the panel')
+        vals=m.fields(c,{'name':'Pi-hole Admin','description':'Administrative device','routes':f'{m.SERVER}/32','dns_mode':'pihole','keepalive':'25'})
+        private,public=m.keys()
+        cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public,dns_mode) VALUES(?,?,?,?,?,?,?,?,?,?)',(*vals,private,public,'pihole'))
+        pid=cur.lastrowid
+        c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,pid,vals[0]))
+        portal.issue(c,pid)
+        c.execute("INSERT INTO settings VALUES('pihole_admin_keys',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(json.dumps([public]),))
+        audit(c,'create',pid,actor='console'); audit(c,'portal_issued',pid,actor='console'); audit(c,'pihole_access_change',detail='1',actor='console')
+    sync()
+    return pid
+
 @app.get('/services/pihole')
 async def pihole_service(req:Request):
     require(req)
@@ -712,7 +851,54 @@ async def pihole_service(req:Request):
     if m.pihole_enabled():
         try: status=await asyncio.to_thread(call,'pihole_status')
         except (OSError,ValueError,RuntimeError): pass
-    return render(req,'pihole.html',selected=selected,total=total,status=status,dns=str(m.SERVER),admin_port=os.getenv('NWV_PIHOLE_ADMIN_PORT','18081'))
+    with m.db() as c:
+        admin_peers=c.execute('SELECT id,name,ip,public,enabled FROM peers ORDER BY name,id').fetchall()
+        admin_keys=m.pihole_admin_keys(c)
+        totp_enabled=bool(account.get(c)['totp'])
+    ca=public_pihole_ca()
+    return render(req,'pihole.html',ca_fingerprint=ca[1] if ca else '',selected=selected,total=total,status=status,dns=str(m.SERVER),admin_port=os.getenv('NWV_PIHOLE_ADMIN_PORT','18081'),https_domain=m.pihole_https_domain(),admin_peers=admin_peers,admin_keys=admin_keys,totp_enabled=totp_enabled,control_ready=pihole_control_ready(),message=req.session.pop('message',''))
+
+@app.post('/services/pihole/access')
+async def pihole_access(req:Request):
+    require(req); f=await checked(req)
+    if not m.pihole_https_domain() or f.get('confirm')!='yes': raise HTTPException(400,'Private HTTPS not configured or confirmation missing')
+    keys=set(str(x) for x in f.getlist('admin_keys'))
+    if len(keys)>50: raise HTTPException(400,'Too many administrative peers')
+    async with lock:
+        with m.db() as c:
+            valid={r[0] for r in c.execute('SELECT public FROM peers')}
+            if not keys<=valid: raise HTTPException(400,'Unknown peer')
+            if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
+                account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/services/pihole')
+            c.execute("INSERT INTO settings VALUES('pihole_admin_keys',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(json.dumps(sorted(keys)),)); audit(c,'pihole_access_change',detail=str(len(keys)))
+        try:
+            await asyncio.to_thread(sync)
+            flash(req,'Permisos guardados y enviados al agente.','Permissions saved and sent to the agent.')
+        except (OSError,ValueError,RuntimeError):
+            flash(req,'Permisos guardados, pero el agente no confirmó. No confíes en la revocación hasta verificarla.','Permissions saved but agent did not confirm. Do not rely on revocation until verified.')
+    return redirect('/services/pihole')
+
+def pihole_password_request(password):
+    # Narrow, opt-in local control socket; never send commands or Docker access.
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+        conn.settimeout(260); conn.connect('/run/nwv-pihole-control/control.sock')
+        conn.sendall(json.dumps({'op':'password','password':password}).encode()+b'\n')
+        with conn.makefile('rb') as f: result=json.loads(f.readline(4096))
+    return result=={'ok':True}
+
+@app.post('/services/pihole/password')
+async def pihole_password(req:Request):
+    require(req); f=await checked(req); new=str(f.get('new',''))
+    if not m.pihole_enabled() or not re.fullmatch(r'[A-Za-z0-9_-]{20,128}',new) or new!=f.get('repeat') or f.get('confirm')!='yes': raise HTTPException(400,'Invalid password or confirmation')
+    with m.db() as c:
+        if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
+            account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/services/pihole')
+    try: ok=await asyncio.to_thread(pihole_password_request,new)
+    except (OSError,ValueError,RuntimeError): ok=False
+    with m.db() as c: audit(c,'pihole_password_change' if ok else 'pihole_password_unconfirmed')
+    if ok: flash(req,'Contraseña de Pi-hole actualizada.','Pi-hole password updated.')
+    else: flash(req,'Cambio no confirmado. Comprueba el servicio desde la consola antes de reintentar.','Change unconfirmed. Check the service from the console before retrying.')
+    return redirect('/services/pihole')
 
 @app.post('/settings/service')
 async def service_settings(req:Request):
@@ -1031,6 +1217,10 @@ def backup_download(req:Request,name:str):
 
 if __name__=='__main__':
     if sys.argv[1:]==['create-admin']: create_admin()
+    elif sys.argv[1:]==['first-pihole-admin']:
+        try: pid=first_pihole_admin()
+        except (ValueError,OSError,RuntimeError): sys.exit('Admin peer not confirmed; inspect Peers / Peer administrativo no confirmado')
+        print(f'Peer administrativo / Admin peer: /peers/{pid}/config')
     elif sys.argv[1:]==['reset-2fa']:
         if input('Type RESET-2FA to revoke all sessions and remove TOTP: ')!='RESET-2FA': sys.exit('Cancelled')
         with m.db() as c:
