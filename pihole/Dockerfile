@@ -4,6 +4,8 @@ RUN set -eux; \
     test "$(cut -d. -f1,2 /etc/alpine-release)" = 3.24; \
     awk '!/^[[:space:]]*(#|$)/ && $0 !~ /\/v3\.24\// {bad=1} END {exit bad}' /etc/apk/repositories; \
     apk add --no-cache 'libxml2>=2.13.9-r5'; \
-    installed=$(apk info -v libxml2 | sed -n 's/^libxml2-//p'); \
+    inventory=$(apk list --installed libxml2); \
+    printf '%s\n' "$inventory"; \
+    installed=$(printf '%s\n' "$inventory" | awk '$1 ~ /^libxml2-[0-9]/ {sub(/^libxml2-/, "", $1); print $1}'); \
     test -n "$installed"; \
     case "$(apk version -t "$installed" 2.13.9-r5)" in "="|">") ;; *) exit 1;; esac
