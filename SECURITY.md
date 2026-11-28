@@ -24,3 +24,7 @@ Only the reviewed exact Debian 13 HIGH findings in `security/beta-exceptions.jso
 
 ## 0.7.0-beta.1
 Por decisión de continuar las pruebas beta, se autoriza para 0.7.0-beta.1 el mismo conjunto de excepciones exactas que para 0.6.0-beta.7, sin ampliar su vencimiento original del 2026-12-11 UTC (fecha excluida). No se añaden CVE, paquetes ni versiones. RC y estable no aceptan estas excepciones; se bloquean CRITICAL, HIGH no autorizados y todo hallazgo Python. Se mantienen informes completos, SBOM y validación de origen/digest. El preflight no autoriza publicación. Los hallazgos residuales de Debian deben resolverse o evaluarse mediante una nueva decisión documentada antes de cambiar una política de seguridad; no se autoriza automáticamente ninguna excepción. Auditoría independiente, pin completo de dependencias/acciones y pruebas reales de esta beta siguen pendientes. No apta para producción.
+
+## 0.7.0-beta.2
+
+No extension of the prior Debian risk acceptance. Pi-hole uses a separately pinned upstream image with no inherited exceptions; its installation script requires fresh strict reports for AMD64 and ARM64. Portal tokens issued in this version have an encrypted copy under the existing local Fernet key, in addition to the login digest. Protect panel backups and exported configs/QR accordingly. Existing hashes cannot be recovered; rotation is explicit and revokes sessions. No secrets are added to audit log details.

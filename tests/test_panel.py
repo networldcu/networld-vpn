@@ -104,4 +104,4 @@ def test_csv_and_filter(client):
     login(client); data={'totals':[],'selected':[],'days':[],'last_sample':None}
     with patch.object(app,'call',return_value=data):
         r=client.get('/statistics.csv?peer_id='); assert r.status_code==200 and 'total_bytes' in r.text
-        r=client.get('/statistics?peer_id='); assert r.status_code==200 and 'refresh.js' in r.text
+        r=client.get('/statistics?peer_id='); assert r.status_code==200 and 'statistics-live.js' in r.text

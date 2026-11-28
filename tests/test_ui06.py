@@ -17,6 +17,6 @@ def test_oracle_setup_and_replaced_enrollment(client):
 def test_help_and_asset_version(client):
     assert client.get('/help').status_code==401
     login(client); r=client.get('/help')
-    assert r.status_code==200 and 'Ayuda' in r.text and 'networldcu/networld-vpn/tree/v0.7.0-beta.1/docs' in r.text
-    assert '/static/style.css?v=0.7.0-beta.1' in r.text
+    assert r.status_code==200 and 'Ayuda' in r.text and 'networldcu/networld-vpn/tree/v0.7.0-beta.2/docs' in r.text
+    assert '/static/style.css?v=0.7.0-beta.2' in r.text
     assert r.headers['permissions-policy']=='camera=(), microphone=(), geolocation=()'

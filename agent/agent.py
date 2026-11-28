@@ -1,5 +1,5 @@
 """Privileged network worker. Only public keys cross the local socket."""
-import base64, ipaddress, json, os, pathlib, socketserver, subprocess, tempfile, time, signal
+import base64, ipaddress, json, os, pathlib, socketserver, subprocess, tempfile, time, signal, socket, struct, secrets
 from ledger import Ledger
 from quota import Quotas, validate_policy
 from telemetry import Telemetry
@@ -82,6 +82,54 @@ def enforce(sample=True):
     quota_snapshot=q
     return q
 
+def configure_firewall():
+    # Discover interfaces, rather than assuming Docker assigns eth0 to Internet.
+    defaults=json.loads(run('ip','-j','route','show','default'))
+    if len(defaults)!=1: raise RuntimeError('ambiguous default route')
+    egress=defaults[0]['dev']
+    run('iptables','-F','FORWARD')
+    run('iptables','-F','INPUT')
+    run('iptables','-t','nat','-F','POSTROUTING')
+    run('iptables','-t','nat','-F','PREROUTING')
+    run('iptables','-P','FORWARD','DROP')
+    if os.getenv('NWV_PIHOLE_ENABLED')=='1':
+        target=str(ipaddress.IPv4Address(os.environ['NWV_PIHOLE_TARGET']))
+        subnet=ipaddress.IPv4Network(os.environ['NWV_PIHOLE_SUBNET'])
+        route=json.loads(run('ip','-j','route','get',target))[0]
+        dev=route['dev']
+        if ipaddress.IPv4Address(target) not in subnet or subnet.overlaps(NET) or dev in (egress,'wg0','lo') or 'gateway' in route: raise RuntimeError('invalid Pi-hole network route')
+        for proto in ('udp','tcp'):
+            run('iptables','-t','nat','-A','PREROUTING','-i','wg0','-s',str(NET),'-d',str(SERVER),'-p',proto,'--dport','53','-j','DNAT','--to-destination',target)
+            # Only traffic originally addressed to the tunnel DNS gateway may reach Pi-hole.
+            run('iptables','-A','FORWARD','-i','wg0','-o',dev,'-s',str(NET),'-d',target,'-p',proto,'--dport','53','-m','conntrack','--ctorigdst',str(SERVER),'-j','ACCEPT')
+        run('iptables','-A','FORWARD','-i',dev,'-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
+        run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-d',target,'-o',dev,'-j','MASQUERADE')
+        run('iptables','-A','FORWARD','-i','wg0','-d',str(subnet),'-j','DROP')
+    run('iptables','-A','FORWARD','-i','wg0','-o',egress,'-s',str(NET),'-j','ACCEPT')
+    run('iptables','-A','FORWARD','-i',egress,'-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
+    run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-o',egress,'-j','MASQUERADE')
+    run('iptables','-A','INPUT','-i','wg0','-j','DROP')
+
+def pihole_status():
+    result={'udp':False,'tcp':False}
+    if os.getenv('NWV_PIHOLE_ENABLED')!='1': return result
+    addr=str(ipaddress.IPv4Address(os.environ['NWV_PIHOLE_TARGET']))
+    query=secrets.token_bytes(2)+b'\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03org\x00\x00\x01\x00\x01'
+    def valid(data):
+        return len(data)>=12 and data[:2]==query[:2] and bool(data[2]&128) and not(data[3]&15) and int.from_bytes(data[6:8],'big')>0
+    for proto,kind in [('udp',socket.SOCK_DGRAM),('tcp',socket.SOCK_STREAM)]:
+        try:
+            with socket.socket(socket.AF_INET,kind) as sock:
+                sock.settimeout(1.5); sock.connect((addr,53))
+                if proto=='udp': sock.send(query); answer=sock.recv(4096)
+                else:
+                    sock.sendall(struct.pack('!H',len(query))+query)
+                    with sock.makefile('rb') as f:
+                        size=struct.unpack('!H',f.read(2))[0]; answer=f.read(size) if size<=4096 else b''
+                result[proto]=valid(answer)
+        except (OSError,struct.error): pass
+    return result
+
 def init():
     global ledger, quotas, desired
     os.umask(0o077)
@@ -99,16 +147,7 @@ def init():
     run('ip','link','add','wg0','type','wireguard')
     run('ip','address','add',f'{SERVER}/{NET.prefixlen}','dev','wg0')
     run('wg','set','wg0','private-key',str(DATA/'server.key'),'listen-port',str(PORT))
-    # Rules scoped to this dedicated container namespace, never host firewall.
-    run('iptables','-F','FORWARD')
-    run('iptables','-F','INPUT')
-    run('iptables','-t','nat','-F','POSTROUTING')
-    run('iptables','-P','FORWARD','DROP')
-    run('iptables','-A','FORWARD','-i','wg0','-o','eth0','-s',str(NET),'-j','ACCEPT')
-    run('iptables','-A','FORWARD','-i','eth0','-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
-    run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-o','eth0','-j','MASQUERADE')
-    # No services on VPN interface; peers cannot use the agent as a management endpoint.
-    run('iptables','-A','INPUT','-i','wg0','-j','DROP')
+    configure_firewall()
     state=DATA/'peers.json'
     desired=desired_state(json.loads(state.read_text())) if state.exists() else {'peers':[],'identities':{}}
     apply_linked(desired)
@@ -131,6 +170,7 @@ class Handler(socketserver.StreamRequestHandler):
             if not line or len(line)>1048576: raise ValueError('request too large')
             req=json.loads(line)
             if req=={'op':'stats'}: result={**stats(),'telemetry':telemetry.snapshot,'quota_snapshot':quota_snapshot}
+            elif req=={'op':'pihole_status'}: result=pihole_status()
             elif req=={'op':'audit_events'}:
                 result={'events':quotas.events()}
             elif isinstance(req,dict) and set(req)=={'op','pid'} and req['op']=='peer_view':

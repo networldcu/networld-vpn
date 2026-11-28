@@ -30,3 +30,7 @@ Resultado local: 100 pruebas pytest superadas (93 heredadas de la RC no publicad
 | 1.0.0, durante vigencia | 53 / 0 | 53 / 0 |
 
 Las pruebas usan las librerías locales, no las fijadas por requirements.txt. Los informes son evidencia histórica AMD64, no una auditoría nueva de las imágenes finales. CI debe comprobar ambas arquitecturas, Caddy, dependencias Python, SBOM y publicación. No se extiende automáticamente el vencimiento ni se aprueban nuevas vulnerabilidades.
+
+## Beta.2
+
+El contenido anterior es el informe histórico de beta.1, no evidencia de publicación o auditoría de beta.2. Ver REVISION-072.md.

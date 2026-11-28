@@ -1,0 +1,50 @@
+name: Pi-hole optional addon audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Resolve official immutable child
+        id: ref
+        run: |
+          set -euo pipefail
+          refs=$(python3 scripts/pihole-manifests.py)
+          ref=$(sed -n 's/^${{ matrix.arch }}=//p' <<< "$refs")
+          [[ $ref =~ ^ghcr\.io/pi-hole/pihole@sha256:[0-9a-f]{64}$ ]]
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.ref.outputs.ref }}
+          format: json
+          output: trivy.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Enforce strict addon policy
+        run: python3 scripts/security-gate.py trivy.json pihole ${{ matrix.arch }} policy.json
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        if: always()
+        with:
+          image-ref: ${{ steps.ref.outputs.ref }}
+          format: cyclonedx
+          output: sbom.json
+          scanners: vuln
+          exit-code: '0'
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pihole-${{ matrix.arch }}
+          path: |
+            trivy.json
+            policy.json
+            sbom.json

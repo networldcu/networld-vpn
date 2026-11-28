@@ -34,3 +34,18 @@ fi
 for file in Caddyfile Caddyfile.local Caddyfile.custom; do
   docker run --rm --network none -e PANEL_DOMAIN=vpn.example.org -e 'PANEL_ALLOWED_CIDRS=0.0.0.0/0 ::/0' -v "$PWD/$file:/etc/caddy/Caddyfile:ro" -v "$work/certs:/certs:ro" "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 done
+for mode in caddy local custom external; do
+  args=(-f docker-compose.yml --env-file "$work/env")
+  [[ $mode == caddy ]] || args+=(-f "compose.$mode.yml")
+  args+=(-f compose.pihole.yml)
+  if [[ $mode == external ]]; then profile=; else profile=caddy; fi
+  COMPOSE_PROFILES="$profile" NWV_TLS_MODE="$mode" NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_PASSWORD=fixture-only docker compose "${args[@]}" config --format json > "$work/pihole-$mode.json"
+  python3 - "$work/pihole-$mode.json" <<'PY'
+import json,sys
+s=json.load(open(sys.argv[1]))['services']; p=s['pihole']
+assert [(x.get('host_ip'),int(x['published']),x['target']) for x in p['ports']]==[('127.0.0.1',18081,80)]
+assert set(s['agent']['networks'])=={'vpn-egress','dns-addon'} and s['agent']['networks']['vpn-egress']['gw_priority']==100
+assert 'dns-addon' not in s['panel']['networks'] and set(p['networks'])=={'dns-addon'}
+assert not p.get('privileged') and p['environment']['FTLCONF_dhcp_active']=='false'
+PY
+done

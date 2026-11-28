@@ -1,0 +1,44 @@
+# Optional overlay; enabled only by scripts/pihole.sh. No published DNS ports.
+services:
+  agent:
+    environment:
+      NWV_PIHOLE_ENABLED: '1'
+      NWV_PIHOLE_TARGET: ${NWV_PIHOLE_TARGET:?required}
+      NWV_PIHOLE_SUBNET: ${NWV_PIHOLE_SUBNET:?required}
+    networks:
+      vpn-egress:
+        gw_priority: 100
+      dns-addon: {}
+  panel:
+    environment:
+      NWV_PIHOLE_ENABLED: '1'
+      NWV_PIHOLE_ADMIN_PORT: ${NWV_PIHOLE_ADMIN_PORT:-18081}
+  pihole:
+    image: ghcr.io/pi-hole/pihole@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
+    pull_policy: never
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    environment:
+      TZ: ${NWV_HOST_ZONE:-UTC}
+      FTLCONF_dns_listeningMode: LOCAL
+      FTLCONF_dns_upstreams: ${NWV_PIHOLE_UPSTREAMS:-1.1.1.1;1.0.0.1}
+      FTLCONF_dhcp_active: 'false'
+      FTLCONF_webserver_port: '80'
+      FTLCONF_webserver_api_password: ${NWV_PIHOLE_PASSWORD:?required}
+      FTLCONF_ntp_ipv4_active: 'false'
+      FTLCONF_ntp_ipv6_active: 'false'
+      FTLCONF_ntp_sync_active: 'false'
+    ports:
+      - '127.0.0.1:${NWV_PIHOLE_ADMIN_PORT:-18081}:80/tcp'
+    volumes:
+      - pihole-data:/etc/pihole
+    networks:
+      dns-addon:
+        ipv4_address: ${NWV_PIHOLE_TARGET:?required}
+networks:
+  dns-addon:
+    ipam:
+      config:
+        - subnet: ${NWV_PIHOLE_SUBNET:?required}
+volumes:
+  pihole-data:

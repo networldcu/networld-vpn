@@ -1,6 +1,6 @@
-# NETWORLD VPN — Actualización acumulativa a 0.7.0-beta.1
+# NETWORLD VPN — Actualización acumulativa a 0.7.0-beta.2
 
-Beta para laboratorio. Se admiten 0.4.0-beta.1, 0.5.0-beta.1 y 0.6.0-beta.1 a beta.7 como orígenes directos (ver manifiesto upgrade-compatibility.json). Para 0.3 o anteriores, migrar primero por las rutas históricas hasta 0.4. No editar VERSION. Conserva usuario, correo, contraseña, TOTP, sesiones, peers, claves, estadísticas, cuotas, perfiles, SMTP, certificados y configuración existente. No cambia reglas de NAT ni firewall. No se promete continuidad de sesiones ante cualquier circunstancia; tener códigos de recuperación disponibles. Haz un snapshot y prueba en un clon. El ZIP entregado localmente es de fuentes: compila localmente. El ZIP generado en GitHub contiene `release-images.json` con los digests publicados y descarga las imágenes. No hay cambio de versión automático. Esta RC sigue pendiente de auditorías y pruebas reales. No instalar en producción ni promover un kit fuente a release auditado.
+Beta para laboratorio. Se admiten 0.4.0-beta.1, 0.5.0-beta.1 y 0.6.0-beta.1 a beta.7 y 0.7.0-beta.1 como orígenes directos (ver manifiesto upgrade-compatibility.json). Para 0.3 o anteriores, migrar primero por las rutas históricas hasta 0.4. No editar VERSION. Conserva usuario, correo, contraseña, TOTP, sesiones, peers, claves, estadísticas, cuotas, perfiles, SMTP, certificados y configuración existente. No cambia reglas de NAT ni firewall. No se promete continuidad de sesiones ante cualquier circunstancia; tener códigos de recuperación disponibles. Haz un snapshot y prueba en un clon. El ZIP entregado localmente es de fuentes: compila localmente. El ZIP generado en GitHub contiene `release-images.json` con los digests publicados y descarga las imágenes. No hay cambio de versión automático. Esta RC sigue pendiente de auditorías y pruebas reales. No instalar en producción ni promover un kit fuente a release auditado.
 
 ## 1. Preparar
 
@@ -21,9 +21,9 @@ Subir el ZIP y SHA-256 a `/root/` por un medio autorizado. Ejecutar como root:
 
 ```bash
 cd /root
-sha256sum -c networld-vpn-0.7.0-beta.1.zip.sha256
-unzip networld-vpn-0.7.0-beta.1.zip
-cd networld-vpn-0.7.0-beta.1
+sha256sum -c networld-vpn-0.7.0-beta.2.zip.sha256
+unzip networld-vpn-0.7.0-beta.2.zip
+cd networld-vpn-0.7.0-beta.2
 # Revisar opcionalmente: cat upgrade.sh
 ```
 
@@ -35,9 +35,9 @@ Solo después de publicar el release y hacer públicas las tres imágenes, sigui
 
 ```bash
 cd /root
-curl -fL --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.1/networld-vpn-0.7.0-beta.1.bootstrap.sh -o nwv-bootstrap-07.sh
+curl -fL --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.2/networld-vpn-0.7.0-beta.2.bootstrap.sh -o nwv-bootstrap-07.sh
 # Opcional: revisar nwv-bootstrap-07.sh antes de ejecutar
-bash nwv-bootstrap-07.sh 0.7.0-beta.1 upgrade
+bash nwv-bootstrap-07.sh 0.7.0-beta.2 upgrade
 ```
 
 Confirmar `PROCEED` directamente (sin visor obligatorio) tras verificar la procedencia del release y `UPGRADE` para iniciar. El bootstrap comprueba el SHA-256 del ZIP y su estructura. El manifiesto fija los digests de las tres imágenes. Si una descarga falla, el actualizador no detiene el stack. No usar credenciales de GitHub en servidores de usuarios. El SHA-256 publicado junto al ZIP no constituye firma independiente. Los bootstrap de beta.7 y anteriores no reconocen RC. Descarga el bootstrap nuevo; el panel RC muestra comandos separados de descarga y ejecución. Verificar las notas de la versión objetivo primero.
@@ -52,7 +52,7 @@ bash scripts/verify.sh
 docker compose logs --tail=60 agent panel
 ```
 
-Esperado: `0.7.0-beta.1`, panel y agente healthy, Agent socket OK: True, History OK: True, Quotas OK: True. Iniciar sesión con usuario/correo actual, contraseña y 2FA si activado. Revisar datos y Administración → Actualizaciones. Si se usó GHCR:
+Esperado: `0.7.0-beta.2`, panel y agente healthy, Agent socket OK: True, History OK: True, Quotas OK: True. Iniciar sesión con usuario/correo actual, contraseña y 2FA si activado. Revisar datos y Administración → Actualizaciones. Si se usó GHCR:
 
 ```bash
 grep -E '^NWV_(AGENT|PANEL)_IMAGE=' .env
@@ -84,7 +84,7 @@ Confirmar `ROLLBACK`. El script detiene el stack, conserva el estado nuevo en un
 
 ## 7. Pruebas de regresión
 
-1. Verificar que versión instalada es 0.7.0-beta.1 y el agente está healthy. Abrir dashboard, mantener visible y comprobar que consulta y muestra del agente avanzan. Crear tráfico autorizado de prueba durante 20–30 s. Comparar contadores actuales en bytes con `docker compose exec -T agent wg show wg0 transfer`. Este comando muestra claves públicas y contadores; no publicar la salida completa si contiene información de clientes. El acumulado se actualiza por muestreo y el redondeo de GiB puede ocultar cambios pequeños. Verificar tasas, gráfica, pausa/reanudación y muestras obsoletas.
+1. Verificar que versión instalada es 0.7.0-beta.2 y el agente está healthy. Abrir dashboard, mantener visible y comprobar que consulta y muestra del agente avanzan. Crear tráfico autorizado de prueba durante 20–30 s. Comparar contadores actuales en bytes con `docker compose exec -T agent wg show wg0 transfer`. Este comando muestra claves públicas y contadores; no publicar la salida completa si contiene información de clientes. El acumulado se actualiza por muestreo y el redondeo de GiB puede ocultar cambios pequeños. Verificar tasas, gráfica, pausa/reanudación y muestras obsoletas.
 2. Ir a Peers → Portal, habilitar dos peers de prueba, usar dos sesiones privadas separadas; comprobar aislamiento, cuotas e historial. Regenerar clave de uno, comprobar rechazo de clave anterior y sesión antigua; revocar y eliminar un peer de prueba. Ver [PORTAL.md](PORTAL.md).
 3. Restablecer cuota de un peer de prueba. Abrir Registros, filtrar por nombre, categoría Cuotas, comprobar bytes anteriores que reportó el agente, hora local y CSV. Los eventos anteriores no contienen detalle nuevo salvo los datos recuperables del historial de cuotas. Retención de auditoría local es opcional; no activar eliminación durante pruebas si se quiere conservar registros.
 4. Comprobar 2FA, favicon, configuración TLS y RouterOS. Si se usa ACL, validar que un origen no autorizado no accede a administración aunque el portal esté habilitado para él.
@@ -111,3 +111,7 @@ Confirmar `ROLLBACK`. El script detiene el stack, conserva el estado nuevo en un
 ## 0.6.0-beta.7: verificación posterior
 
 El agente reconstruye `lifetime_totals` de SQLite al iniciar, desde el histórico original, de forma transaccional. No elimina consumos ni altera bases de cuota. En históricos grandes la primera puesta en marcha puede tardar más: no reiniciar a ciegas. Comprueba contenedores, cifras exactas y límites activos. Ejecuta `bash scripts/maintenance.sh check` y comprueba los tres indicadores: integridad, permisos y coincidencia de totales. Si una comprobación falla, conserva el respaldo, evita cambios de cuotas hasta diagnosticar y usa el procedimiento de rollback del kit. El nuevo historial web solo muestra actualizaciones completadas (hasta 100) sin rutas privadas.
+
+## Cambios beta.2
+
+El addon Pi-hole no se activa en una actualización existente. Después de validar el núcleo, seguir [PIHOLE.md](PIHOLE.md). Los peers existentes conservan DNS, claves y sesiones del portal. Los tokens históricos solo se guardaban como hash y no se recuperan; rotarlos individualmente si se desea exportarlos. Antes de rollback a una versión anterior, desactivar Pi-hole de forma segura según la guía, conservando el volumen. Los archivos y QR nuevos pueden contener credenciales del portal: mantenerlos confidenciales.

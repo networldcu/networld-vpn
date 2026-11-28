@@ -19,7 +19,7 @@ services:
     volumes:
       - agent-data:/data
       - agent-socket:/run/nwv
-    networks: [vpn-egress]
+    networks: {vpn-egress: {}}
     healthcheck:
       test: ['CMD', 'wg', 'show', 'wg0', 'public-key']
       interval: 10s

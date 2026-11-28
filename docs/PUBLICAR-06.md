@@ -1,6 +1,6 @@
 # Archivo histórico — beta.7
 
-Para la 0.7.0-beta.1 usar [PUBLICAR-07.md](PUBLICAR-07.md). No repetir etiquetas ya publicadas.
+Para la 0.7.0-beta.2 usar [PUBLICAR-07.md](PUBLICAR-07.md). No repetir etiquetas ya publicadas.
 
 # Publicar 0.6.0-beta.7 en el repositorio existente
 

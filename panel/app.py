@@ -21,7 +21,7 @@ import events as event_meta
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.7.0-beta.1'
+VERSION='0.7.0-beta.2'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -102,7 +102,7 @@ async def headers(request,call_next):
     r=await call_next(request)
     for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
     # Read-only polling must not reissue a stale session cookie after logout or a settings change.
-    if request.url.path=='/dashboard/live' and 'set-cookie' in r.headers: del r.headers['set-cookie']
+    if request.url.path in ('/dashboard/live','/statistics/live') and 'set-cookie' in r.headers: del r.headers['set-cookie']
     if request.url.path=='/portal' or request.url.path.startswith('/portal/'):
         r.raw_headers=[(k,v) for k,v in r.raw_headers if not (k.lower()==b'set-cookie' and v.startswith(b'nwv_session='))]
     return r
@@ -158,7 +158,7 @@ async def checked(req):
     return form
 
 def render(req,name,**kw):
-    return templates.TemplateResponse(request=req,name=name,context={'version':VERSION,'csrf':csrf(req),'t':lambda es,en:tr(req,es,en),'lang':req.session.get('lang',os.getenv('DEFAULT_LANG','es')),'admin':auth(req),'theme':req.session.get('theme','dark'),**kw})
+    return templates.TemplateResponse(request=req,name=name,context={'version':VERSION,'csrf':csrf(req),'t':lambda es,en:tr(req,es,en),'lang':req.session.get('lang',os.getenv('DEFAULT_LANG','es')),'admin':auth(req),'theme':req.session.get('theme','dark'),'pihole_enabled':m.pihole_enabled(),**kw})
 
 def redirect(url='/'): return RedirectResponse(url,status_code=303)
 
@@ -315,7 +315,7 @@ async def dashboard(req:Request,category:str='',page:int=1):
 
 @app.get('/peers/new')
 def new(req:Request):
-    require(req); return render(req,'edit.html',p={'name':'','description':'','ip':'','routes':'0.0.0.0/0','dns':m.DNS,'mtu':'','keepalive':25,'category':'','expiry_value':''},pid=None,message='')
+    require(req); return render(req,'edit.html',p={'name':'','description':'','ip':'','routes':'0.0.0.0/0','dns':m.DNS,'dns_mode':'default','mtu':'','keepalive':25,'category':'','expiry_value':''},pid=None,message='')
 
 @app.get('/peers/{pid}/edit')
 def edit(req:Request,pid:int):
@@ -334,13 +334,14 @@ async def save(req:Request):
             if f.get('id'): pid=int(f['id'])
             current=peer(pid) if pid else None
             with m.db() as c:
-                c.execute('BEGIN IMMEDIATE'); vals=m.fields(c,f,current)
+                c.execute('BEGIN IMMEDIATE'); vals=m.fields(c,f,current); dns_mode=m.dns_choice(f,current)
                 category=str(f.get('category','')).strip(); expiry=str(f.get('expiry_value','')); expires=int(datetime.strptime(expiry,'%Y-%m-%dT%H:%M').replace(tzinfo=ZoneInfo(zone_name())).timestamp()) if expiry else 0
                 if len(category)>80 or expires<0: raise ValueError('invalid expiry/category')
                 if pid:
+                    c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,pid))
                     c.execute('UPDATE peers SET name=?,description=?,ip=?,routes=?,dns=?,mtu=?,keepalive=? WHERE id=?',(*vals,pid)); audit(c,'edit',pid); c.execute('UPDATE peer_history SET name=? WHERE peer_id=?',(vals[0],pid)); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,pid))
                 else:
-                    private,public=m.keys(); cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public) VALUES(?,?,?,?,?,?,?,?,?)',(*vals,private,public)); audit(c,'create',cur.lastrowid); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,cur.lastrowid,vals[0])); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,cur.lastrowid))
+                    private,public=m.keys(); cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public) VALUES(?,?,?,?,?,?,?,?,?)',(*vals,private,public)); audit(c,'create',cur.lastrowid); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,cur.lastrowid,vals[0])); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,cur.lastrowid)); c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,cur.lastrowid)); portal.issue(c,cur.lastrowid); audit(c,'portal_issued',cur.lastrowid)
         except (ValueError, sqlite3.IntegrityError):
             return render(req,'edit.html',p=dict(f),pid=pid,message=tr(req,'Datos no válidos o IP duplicada.','Invalid data or duplicate IP.'))
         await sync_message(req)
@@ -443,13 +444,20 @@ async def portal_language(req:Request):
 @app.get('/peers/{pid}/config')
 async def view_config(req:Request,pid:int):
     require(req); p=peer(pid)
-    return render(req,'config.html',p=p)
+    with m.db() as c:
+        key=portal.recover(c,pid); enabled=portal.enabled(c,pid)
+    return render(req,'config.html',p=p,portal_key=key,portal_enabled=enabled,portal_url=portal_url())
 
-async def exported(pid):
-    p=peer(pid)
+async def exported(pid,for_qr=False):
+    peer(pid)
     try: state=await asyncio.to_thread(call,'stats')
     except (OSError,ValueError,RuntimeError): raise HTTPException(503,'Agent unavailable')
-    return m.config(p,state['public'])
+    with m.db() as c:
+        p=c.execute('SELECT * FROM peers WHERE id=?',(pid,)).fetchone()
+        if not p: raise HTTPException(404,'Peer not found')
+        settings=m.comment_settings(c); key=portal.recover(c,pid)
+        try: return m.comment_header(p,settings,portal_url(),key,VERSION,for_qr)+m.config(p,state['public'])
+        except ValueError: raise HTTPException(409,'Configured DNS unavailable; edit peer or enable Pi-hole')
 
 @app.get('/peers/{pid}/download')
 async def download(req:Request,pid:int):
@@ -458,7 +466,7 @@ async def download(req:Request,pid:int):
 
 @app.get('/peers/{pid}/qr')
 async def qr(req:Request,pid:int):
-    require(req); cfg=await exported(pid); img=qrcode.make(cfg); out=io.BytesIO(); img.save(out,format='PNG')
+    require(req); cfg=await exported(pid,for_qr=True); img=qrcode.make(cfg); out=io.BytesIO(); img.save(out,format='PNG')
     return Response(out.getvalue(),media_type='image/png')
 
 def paginate(rows,page,params,per_page=50):
@@ -624,16 +632,19 @@ async def get_period(period,start,end,filter_id):
         raise ValueError()
     except (ValueError,OverflowError): raise HTTPException(400,'Invalid period (1–366 days)')
 
+@app.get('/statistics/live')
 @app.get('/statistics')
 async def statistics(req:Request,period:str='7',start:str='',end:str='',peer_id:str='',page:int=1):
     require(req)
     try: peer_id=int(peer_id) if peer_id else None
     except ValueError: raise HTTPException(400,'Invalid peer')
     hist=await get_period(period,start,end,peer_id)
-    with m.db() as c: options=c.execute('SELECT peer_id,MAX(name) AS name FROM peer_history GROUP BY peer_id ORDER BY name').fetchall()
     pager=None
     if hist: hist['rows'],pager=paginate(hist['rows'],page,dict(period=period,start=start,end=end,peer_id=peer_id or ''))
-    return render(req,'statistics.html',hist=hist,pager=pager,period=period,start=start,end=end,options=options,peer_id=peer_id,zone=zone_name(),refresh=True)
+    if req.url.path=='/statistics/live':
+        return render(req,'statistics_data.html',hist=hist,pager=pager)
+    with m.db() as c: options=c.execute('SELECT peer_id,MAX(name) AS name FROM peer_history GROUP BY peer_id ORDER BY name').fetchall()
+    return render(req,'statistics.html',hist=hist,pager=pager,period=period,start=start,end=end,options=options,peer_id=peer_id,zone=zone_name(),statistics_live=True)
 
 @app.get('/statistics.csv')
 async def statistics_csv(req:Request,period:str='7',start:str='',end:str='',peer_id:str=''):
@@ -675,6 +686,33 @@ def settings(req:Request):
     with m.db() as c:
         a=dict(account.get(c)); sessions=c.execute('SELECT token,created,expires FROM admin_sessions WHERE expires>? ORDER BY created DESC',(int(time.time()),)).fetchall(); remaining=c.execute('SELECT count(*) FROM recovery_codes').fetchone()[0]
     return render(req,'settings.html',portal_config=m.portal_config(),thresholds=m.quota_thresholds(),zone=zone_name(),zone_mode=zone_mode(),host_zone=host_zone(),zones=sorted(available_timezones()),account=a,sessions=sessions,remaining=remaining,current_session=account.digest(req.session['sid']),fmt=format_time,message=req.session.pop('message',''))
+
+@app.get('/settings/config-files')
+def config_files(req:Request):
+    require(req)
+    with m.db() as c: values=m.comment_settings(c)
+    return render(req,'config_files.html',values=values,message=req.session.pop('message',''))
+
+@app.post('/settings/config-files')
+async def save_config_files(req:Request):
+    require(req); f=await checked(req)
+    try: values=m.validate_comments(f)
+    except ValueError: raise HTTPException(400,'Invalid comment settings')
+    with m.db() as c:
+        c.executemany('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[('conf_'+k,v) for k,v in values.items()]); audit(c,'config_file_settings')
+    return redirect('/settings/config-files')
+
+@app.get('/services/pihole')
+async def pihole_service(req:Request):
+    require(req)
+    with m.db() as c:
+        selected=c.execute("SELECT COUNT(*) FROM peers WHERE dns_mode='pihole'").fetchone()[0]
+        total=c.execute('SELECT COUNT(*) FROM peers').fetchone()[0]
+    status=None
+    if m.pihole_enabled():
+        try: status=await asyncio.to_thread(call,'pihole_status')
+        except (OSError,ValueError,RuntimeError): pass
+    return render(req,'pihole.html',selected=selected,total=total,status=status,dns=str(m.SERVER),admin_port=os.getenv('NWV_PIHOLE_ADMIN_PORT','18081'))
 
 @app.post('/settings/service')
 async def service_settings(req:Request):

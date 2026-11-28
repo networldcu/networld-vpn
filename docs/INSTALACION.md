@@ -9,8 +9,8 @@ Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.7.0-beta.1.zip
-cd networld-vpn-0.7.0-beta.1
+unzip networld-vpn-0.7.0-beta.2.zip
+cd networld-vpn-0.7.0-beta.2
 less install.sh
 sudo bash install.sh
 ```
@@ -94,3 +94,7 @@ El usuario inicial es `admin`; la contraseña es la indicada durante la instalac
 
 ## Mantenimiento (beta.7)
 Tras instalar, ejecutar `bash scripts/maintenance.sh check` desde `/opt/networld-vpn`. Ver Administración → Mantenimiento. Antes de desinstalar, revisar y descargar los informes o respaldos que necesites conservar; seguir la desinstalación documentada.
+
+## Complemento Pi-hole
+
+La instalación del núcleo funciona sin Pi-hole. Si se elige el complemento al final del asistente, requiere Docker Engine >=28, Compose >=2.33.1 y Trivy; no modifica los paquetes del host automáticamente. Antes de desinstalar el núcleo, exportar Pi-hole mediante Teleporter y desactivar el complemento siguiendo [PIHOLE.md](PIHOLE.md). El volumen `networld-vpn_pihole-data` se conserva tras desactivarlo y no está incluido en el respaldo del núcleo. No borrarlo sin respaldo y confirmación explícita.

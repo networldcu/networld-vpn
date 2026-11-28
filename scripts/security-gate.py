@@ -36,7 +36,7 @@ def evaluate(report, policy, service, arch, version, today):
     return {'service':service,'architecture':arch,'version':version,'image':report.get('ArtifactName'),'image_id':meta.get('ImageID'),'date':today.isoformat(),'blocked':blocked,'temporary_exceptions':accepted,'informational_count':len(informational)}
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument('report',type=pathlib.Path); p.add_argument('service',choices=['agent','panel','caddy']); p.add_argument('arch',choices=['amd64','arm64']); p.add_argument('output',type=pathlib.Path); p.add_argument('--version',default=(ROOT/'VERSION').read_text().strip()); p.add_argument('--policy',type=pathlib.Path,default=ROOT/'security/beta-exceptions.json'); a=p.parse_args()
+    p=argparse.ArgumentParser(); p.add_argument('report',type=pathlib.Path); p.add_argument('service',choices=['agent','panel','caddy','pihole']); p.add_argument('arch',choices=['amd64','arm64']); p.add_argument('output',type=pathlib.Path); p.add_argument('--version',default=(ROOT/'VERSION').read_text().strip()); p.add_argument('--policy',type=pathlib.Path,default=ROOT/'security/beta-exceptions.json'); a=p.parse_args()
     try:
         result=evaluate(json.loads(a.report.read_text()),json.loads(a.policy.read_text()),a.service,a.arch,a.version,dt.datetime.now(dt.timezone.utc).date())
         a.output.write_text(json.dumps(result,indent=2)+'\n')

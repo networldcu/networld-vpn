@@ -6,6 +6,7 @@ LABELS={
  'quota_event_bonus_up':('quota','info','Bonificación de subida','Upload bonus'),
  'quota_event_bonus_down':('quota','info','Bonificación de descarga','Download bonus'),
  'quota_event_bonus_total':('quota','info','Bonificación combinada','Combined bonus'),
+ 'config_file_settings':('system','info','Personalización de archivos modificada','File customization changed'),
  'service_settings':('system','info','Configuración del servicio modificada','Service settings changed'),
  'login':('security','info','Inicio de sesión administrativo','Administrator signed in'),
  'login_2fa':('security','info','Inicio de sesión administrativo con 2FA','Administrator signed in with 2FA'),

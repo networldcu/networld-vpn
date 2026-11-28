@@ -21,7 +21,9 @@ read -rp 'Restore pre-upgrade state? All newer changes will be lost. Type ROLLBA
 [[ $answer == ROLLBACK ]] || exit 1
 if systemctl is-active --quiet networld-vpn-backup.timer; then echo "Disable NETWORLD backup timer before rollback (scripts/backup-schedule.sh disable)"; exit 1; fi
 [[ -f $D/VERSION && $(cat "$D/VERSION") == "$(cat "$B/target-version")" ]] || { echo "Current deployment does not match backup target; use snapshot/manual recovery"; exit 1; }
-cd "$D"; docker compose stop
+cd "$D"
+if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then echo "Disable Pi-hole safely before rollback (docs/PIHOLE.md)."; exit 1; fi
+docker compose stop
 # Retain current state for manual recovery, including traffic history.
 R=/root/networld-vpn-before-rollback-$(date -u +%Y%m%dT%H%M%SZ)
 install -d -m 0700 "$R"

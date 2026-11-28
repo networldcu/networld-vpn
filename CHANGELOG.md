@@ -1,3 +1,12 @@
+## 0.7.0-beta.2 (source candidate, not approved for publication)
+
+- Optional Pi-hole 6 Docker addon, isolated bridge, gateway DNS forwarding TCP/UDP and loopback-only independent administration.
+- Per-peer default/custom/Pi-hole selection, split-tunnel DNS route on export, additive migration.
+- Automatic recoverable encrypted portal credentials for new peers, revocation retained; legacy hashes unchanged.
+- Customizable configuration comments and QR, explicit copy of portal access.
+- Statistics background refresh every 30 seconds and Peers refresh selector fix.
+- Pi-hole strict independent dual-platform audit; no new core security exceptions.
+
 ## 0.7.0-beta.1
 
 - Soporte de versiones RC en bootstrap, actualización e historial. Compatibilidad acumulativa hasta beta.7.

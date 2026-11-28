@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-NWV_VERSION=0.7.0-beta.1
+NWV_VERSION=0.7.0-beta.2
 DEST=/opt/networld-vpn
 SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 [[ $EUID == 0 ]] || { echo 'Ejecutar como root / Run as root'; exit 1; }
@@ -143,3 +143,7 @@ printf '\nNETWORLD VPN %s\n%s\n' "$NWV_VERSION" "$URL"
 if [[ $PROXY == external ]]; then printf 'Configure external HTTPS proxy -> 127.0.0.1:%s (preserve Host)\n' "$PANEL_LOCAL_PORT"; fi
 echo 'Containers deployed; HTTPS and client connectivity are not yet confirmed.'
 command -v curl >/dev/null && bash scripts/verify.sh || true
+if [[ -t 0 ]]; then
+  read -rp 'Install optional Pi-hole addon now? [y/N]: ' addon
+  if [[ $addon == [yY] ]]; then bash scripts/pihole.sh enable || echo 'Pi-hole not confirmed. Core installation retained; see docs/PIHOLE.md.' >&2; fi
+fi
