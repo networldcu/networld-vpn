@@ -48,7 +48,7 @@ Descargar un **release publicado** desde [Releases](https://github.com/networldc
 
 ## Seguridad / Security
 
-Leer [SECURITY.md](SECURITY.md). La beta.7 fue validada funcionalmente por el administrador en dos entornos Ubuntu 24.04, uno compartido con RouterOS. La política histórica solo autoriza 0.6.0-beta.7 y 0.7.0-beta.1 hasta el 11/12/2026 UTC (fecha excluida). No se amplía automáticamente a beta.2; su publicación queda bloqueada si persisten esos hallazgos. Las RC y estables no las admiten. El flujo de publicación exige pip-audit y Trivy por digest y plataforma, además de inventarios SBOM. No se garantiza la ausencia de vulnerabilidades desconocidas; aún falta auditoría independiente. No enviar claves, tokens, QR ni datos de peers al reportar problemas.
+Leer [SECURITY.md](SECURITY.md). La beta.7 fue validada funcionalmente por el administrador en dos entornos Ubuntu 24.04, uno compartido con RouterOS. La política temporal autoriza las 53 entradas exactas ya evaluadas para 0.6.0-beta.7 y las betas 0.7.0 hasta el 11/12/2026 UTC (fecha excluida); no se amplían paquetes, CVE ni vencimiento. Pi-hole no admite excepciones y se publica como imagen derivada auditada. Las RC y estables no las admiten. El flujo de publicación exige pip-audit y Trivy por digest y plataforma, además de inventarios SBOM. No se garantiza la ausencia de vulnerabilidades desconocidas; aún falta auditoría independiente. No enviar claves, tokens, QR ni datos de peers al reportar problemas.
 
 Cuotas aproximadas por muestreo, no límites exactos ni sistema de facturación. IPv6, límites de velocidad, multiadministrador, multiserver y respaldos en caliente no están disponibles. Los controles de acceso a redes privadas corresponden al administrador.
 

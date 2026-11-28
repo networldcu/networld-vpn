@@ -14,7 +14,7 @@ def test_caddy_upstream_pin():
 
 def test_caddy_audit_release_integration():
     release=(ROOT/'.github/workflows/release.yml').read_text()
-    assert 'service: [agent, panel, caddy]' in release
+    assert 'service: [agent, panel, caddy, pihole]' in release
     assert 'steps.reuse.outputs.digest || steps.build.outputs.digest' in release
     assert 'NWV_TEST_CADDY_IMAGE="$REF" bash tests/compose-check.sh' in release
     assert 'git diff --quiet "refs/tags/$prior" HEAD -- caddy' in release

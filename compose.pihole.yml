@@ -14,7 +14,7 @@ services:
       NWV_PIHOLE_ENABLED: '1'
       NWV_PIHOLE_ADMIN_PORT: ${NWV_PIHOLE_ADMIN_PORT:-18081}
   pihole:
-    image: ghcr.io/pi-hole/pihole@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
+    image: ${NWV_PIHOLE_IMAGE:?audited Pi-hole image digest required}
     pull_policy: never
     restart: unless-stopped
     security_opt: [no-new-privileges:true]

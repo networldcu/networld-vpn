@@ -3,7 +3,7 @@
 import argparse, datetime as dt, json, os, pathlib, re, subprocess, sys
 from importlib.util import spec_from_file_location, module_from_spec
 ROOT=pathlib.Path(__file__).resolve().parents[1]
-SERVICES=('agent','panel','caddy')
+SERVICES=('agent','panel','caddy','pihole')
 ARCHES=('amd64','arm64')
 DIGEST=re.compile(r'sha256:[0-9a-f]{64}\Z')
 REPO='ghcr.io/networldcu/networld-vpn-'

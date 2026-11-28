@@ -16,7 +16,8 @@ def evaluate(report, policy, service, arch, version, today):
         raise ValueError('Unexpected application base distribution')
     if policy.get('schema')!=1: raise ValueError('Unknown policy schema')
     beta=bool(re.fullmatch(r'\d+\.\d+\.\d+-beta\.\d+',version))
-    active=beta and version in policy['versions'] and dt.date.fromisoformat(policy['reviewed_on'])<=today<dt.date.fromisoformat(policy['expires'])
+    series=version.split('-')[0]
+    active=beta and (version in policy['versions'] or series in policy.get('beta_series',[])) and dt.date.fromisoformat(policy['reviewed_on'])<=today<dt.date.fromisoformat(policy['expires'])
     exceptions={(e['cve'],e['package'],e['version'],e['status']):e for e in policy['exceptions'] if service in e['services'] and e['reason'].strip()}
     blocked=[]; accepted=[]; informational=[]
     for r in results:
@@ -30,7 +31,7 @@ def evaluate(report, policy, service, arch, version, today):
             if sev not in ('HIGH','CRITICAL') and not python:
                 informational.append(item); continue
             key=(cve,pkg,installed,v.get('Status',''))
-            if (active and sev=='HIGH' and not v.get('FixedVersion') and r.get('Class')=='os-pkgs' and r.get('Type')=='debian' and os_info.get('Family')=='debian' and str(os_info.get('Name','')).split('.')[0]=='13' and v.get('DataSource',{}).get('ID')=='debian' and key in exceptions and v.get('Status') in ('affected','fix_deferred')):
+            if (active and service in ('agent','panel') and sev=='HIGH' and not v.get('FixedVersion') and r.get('Class')=='os-pkgs' and r.get('Type')=='debian' and os_info.get('Family')=='debian' and str(os_info.get('Name','')).split('.')[0]=='13' and v.get('DataSource',{}).get('ID')=='debian' and key in exceptions and v.get('Status') in ('affected','fix_deferred')):
                 item['reason']=exceptions[key]['reason']; item['expires']=policy['expires']; accepted.append(item)
             else: blocked.append(item)
     return {'service':service,'architecture':arch,'version':version,'image':report.get('ArtifactName'),'image_id':meta.get('ImageID'),'date':today.isoformat(),'blocked':blocked,'temporary_exceptions':accepted,'informational_count':len(informational)}

@@ -7,7 +7,7 @@ exec 8>/run/lock/networld-vpn-maintenance.lock
 flock -n 8 || { echo 'Maintenance already running'; exit 1; }
 [[ -f compose.pihole.yml && -f .env ]] || exit 1
 # Avoid ambient overrides of Compose paths/settings; use deployment .env only.
-unset COMPOSE_FILE NWV_PIHOLE_SUBNET NWV_PIHOLE_TARGET NWV_PIHOLE_PASSWORD NWV_PIHOLE_ADMIN_PORT NWV_PIHOLE_UPSTREAMS
+unset COMPOSE_FILE NWV_PIHOLE_IMAGE NWV_PIHOLE_SUBNET NWV_PIHOLE_TARGET NWV_PIHOLE_PASSWORD NWV_PIHOLE_ADMIN_PORT NWV_PIHOLE_UPSTREAMS
 is_enabled() { grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; }
 case ${1:-status} in
   status)
@@ -42,7 +42,8 @@ PY
 )
     echo 'Both architecture scans must pass. No new exceptions.'
     bash scripts/pihole-audit.sh "/root/networld-pihole-audit-$(date -u +%Y%m%dT%H%M%SZ)"
-    docker pull "$(cat security/pihole-image.txt)"
+    image=$(python3 scripts/pihole-ref.py)
+    docker pull "$image"
     read -rp 'Brief maintenance window. Type ENABLE: ' ans; [[ $ans == ENABLE ]] || exit 1
     base=$(sed -n 's/^COMPOSE_FILE=//p' .env); base=${base:-docker-compose.yml}
     [[ $base == docker-compose.yml || $base == docker-compose.yml:compose.local.yml || $base == docker-compose.yml:compose.custom.yml || $base == docker-compose.yml:compose.external.yml ]] || exit 1
@@ -50,7 +51,7 @@ PY
     password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
     tmp=$(mktemp .env-pihole-XXXXXXXX)
     sed '/^COMPOSE_FILE=/d; /^NWV_PIHOLE_/d' .env > "$tmp"
-    printf 'COMPOSE_FILE=%s:compose.pihole.yml\nNWV_PIHOLE_SUBNET=%s\nNWV_PIHOLE_TARGET=%s\nNWV_PIHOLE_ADMIN_PORT=%s\nNWV_PIHOLE_UPSTREAMS=%s\nNWV_PIHOLE_PASSWORD=%s\n' "$base" "${net[0]}" "${net[1]}" "$port" "$upstream" "$password" >> "$tmp"
+    printf 'COMPOSE_FILE=%s:compose.pihole.yml\nNWV_PIHOLE_SUBNET=%s\nNWV_PIHOLE_TARGET=%s\nNWV_PIHOLE_ADMIN_PORT=%s\nNWV_PIHOLE_UPSTREAMS=%s\nNWV_PIHOLE_PASSWORD=%s\nNWV_PIHOLE_IMAGE=%s\n' "$base" "${net[0]}" "${net[1]}" "$port" "$upstream" "$password" "$image" >> "$tmp"
     mv "$tmp" .env
     recover() { trap - ERR; echo "Addon activation failed. Restoring core environment ($saved)." >&2; docker compose rm -sf pihole || true; cp -p "$saved" .env; docker compose up -d --no-build --wait || echo 'Core restart failed; inspect console' >&2; docker network rm networld-vpn_dns-addon >/dev/null 2>&1 || true; exit 1; }
     trap recover ERR

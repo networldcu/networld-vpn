@@ -94,5 +94,6 @@ def test_network_overlap_and_strict_pihole_policy():
         with pytest.raises(ValueError): mod.choose(net,'10.66.66.0/24',[],[])
     with pytest.raises(ValueError): mod.choose('172.31.254.0/29','10.66.66.0/24',[],[{'dst':'172.31.0.0/16'}])
     assert G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.1',dt.date(2026,11,27))['blocked']
-    assert G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.2',dt.date(2026,11,27))['blocked']
-    assert (ROOT/'security/pihole-image.txt').read_text().strip() in (ROOT/'compose.pihole.yml').read_text()
+    assert G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.2',dt.date(2026,11,27))['temporary_exceptions']
+    assert (ROOT/'security/pihole-image.txt').read_text().strip() in (ROOT/'pihole/Dockerfile').read_text()
+    assert 'NWV_PIHOLE_IMAGE:?' in (ROOT/'compose.pihole.yml').read_text()

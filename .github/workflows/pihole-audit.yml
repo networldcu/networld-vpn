@@ -6,6 +6,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -14,17 +15,23 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - name: Resolve official immutable child
-        id: ref
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build patched Pi-hole
+        uses: docker/build-push-action@v6
+        with:
+          context: ./pihole
+          platforms: linux/${{ matrix.arch }}
+          load: true
+          pull: true
+          no-cache: true
+          tags: nwv-pihole-audit:${{ matrix.arch }}
+      - name: Verify patched library and FTL
         run: |
-          set -euo pipefail
-          refs=$(python3 scripts/pihole-manifests.py)
-          ref=$(sed -n 's/^${{ matrix.arch }}=//p' <<< "$refs")
-          [[ $ref =~ ^ghcr\.io/pi-hole/pihole@sha256:[0-9a-f]{64}$ ]]
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          docker run --rm --platform linux/${{ matrix.arch }} --network none --entrypoint /bin/sh nwv-pihole-audit:${{ matrix.arch }} -ec 'command -v pihole-FTL; v=$(apk info -v libxml2 | sed -n "s/^libxml2-//p"); test -n "$v"; case "$(apk version -t "$v" 2.13.9-r5)" in "="|">") ;; *) exit 1;; esac'
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: ${{ steps.ref.outputs.ref }}
+          image-ref: nwv-pihole-audit:${{ matrix.arch }}
           format: json
           output: trivy.json
           severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
@@ -35,7 +42,7 @@ jobs:
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         if: always()
         with:
-          image-ref: ${{ steps.ref.outputs.ref }}
+          image-ref: nwv-pihole-audit:${{ matrix.arch }}
           format: cyclonedx
           output: sbom.json
           scanners: vuln

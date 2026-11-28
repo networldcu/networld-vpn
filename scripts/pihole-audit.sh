@@ -9,10 +9,10 @@ mkdir -m 700 "$OUT"
 refs=$(python3 scripts/pihole-manifests.py)
 for arch in amd64 arm64; do
   ref=$(sed -n "s/^$arch=//p" <<< "$refs")
-  [[ $ref =~ ^ghcr\.io/pi-hole/pihole@sha256:[0-9a-f]{64}$ ]] || exit 1
+  [[ $ref =~ ^ghcr\.io/networldcu/networld-vpn-pihole@sha256:[0-9a-f]{64}$ ]] || exit 1
   trivy image --image-src remote --scanners vuln --format json --output "$OUT/$arch.json" --exit-code 0 --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL "$ref"
   python3 scripts/security-gate.py "$OUT/$arch.json" pihole "$arch" "$OUT/policy-$arch.json"
   trivy image --image-src remote --scanners vuln --format cyclonedx --output "$OUT/sbom-$arch.json" "$ref"
 done
-cp security/pihole-image.txt "$OUT/image.txt"
+python3 scripts/pihole-ref.py > "$OUT/image.txt"
 echo "Pi-hole image audit passed: $OUT"

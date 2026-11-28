@@ -39,7 +39,7 @@ for mode in caddy local custom external; do
   [[ $mode == caddy ]] || args+=(-f "compose.$mode.yml")
   args+=(-f compose.pihole.yml)
   if [[ $mode == external ]]; then profile=; else profile=caddy; fi
-  COMPOSE_PROFILES="$profile" NWV_TLS_MODE="$mode" NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_PASSWORD=fixture-only docker compose "${args[@]}" config --format json > "$work/pihole-$mode.json"
+  COMPOSE_PROFILES="$profile" NWV_TLS_MODE="$mode" NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_PASSWORD=fixture-only NWV_PIHOLE_IMAGE=ghcr.io/networldcu/networld-vpn-pihole@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa docker compose "${args[@]}" config --format json > "$work/pihole-$mode.json"
   python3 - "$work/pihole-$mode.json" <<'PY'
 import json,sys
 s=json.load(open(sys.argv[1]))['services']; p=s['pihole']

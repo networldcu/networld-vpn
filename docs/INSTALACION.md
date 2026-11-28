@@ -98,3 +98,7 @@ Tras instalar, ejecutar `bash scripts/maintenance.sh check` desde `/opt/networld
 ## Complemento Pi-hole
 
 La instalación del núcleo funciona sin Pi-hole. Si se elige el complemento al final del asistente, requiere Docker Engine >=28, Compose >=2.33.1 y Trivy; no modifica los paquetes del host automáticamente. Antes de desinstalar el núcleo, exportar Pi-hole mediante Teleporter y desactivar el complemento siguiendo [PIHOLE.md](PIHOLE.md). El volumen `networld-vpn_pihole-data` se conserva tras desactivarlo y no está incluido en el respaldo del núcleo. No borrarlo sin respaldo y confirmación explícita.
+
+## Nota de seguridad R1 (0.7.0-beta.2)
+
+Pi-hole sigue siendo opcional. Solo se habilita desde un ZIP publicado con digest auditado en `release-images.json`; no se permite usar directamente la imagen oficial vulnerable ni un tag mutable. Consultar [PIHOLE.md](PIHOLE.md). Antes de actualizar o revertir el núcleo, desactivar el addon siguiendo esa guía y reconfigurar todos los clientes afectados. Conservar Teleporter y respaldo cifrado.

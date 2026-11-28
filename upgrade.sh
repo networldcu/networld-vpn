@@ -13,6 +13,7 @@ python3 "$SRC/scripts/upgrade-path.py" "$SRC/upgrade-compatibility.json" "$OLD" 
 printf 'Upgrade path: %s -> %s (additive SQLite migrations)\n' "$OLD" "$NEW"
 [[ ! -e $SRC/.env ]] || { echo 'Kit must not contain .env'; exit 1; }
 cd "$DEST"
+if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then echo "Disable Pi-hole safely before core upgrade (docs/PIHOLE.md)." >&2; exit 1; fi
 [[ $(docker compose ps --status running -q agent | wc -l) == 1 && $(docker compose ps --status running -q panel | wc -l) == 1 ]] || { echo 'Agent and panel must be running'; exit 1; }
 read -rp 'Maintenance window: brief VPN outage. Type UPGRADE: ' answer
 [[ $answer == UPGRADE ]] || exit 1

@@ -38,7 +38,7 @@ def fixture_reports(tmp_path):
         rec={'service':svc,'digest':INDEX,'commit':SHA,'version':V,'run_id':RUN,'platforms':CHILDREN}
         (base/'candidate.json').write_text(json.dumps(rec))
         for arch,child in CHILDREN.items():
-            report={'SchemaVersion':2,'ArtifactType':'container_image','ArtifactName':C.image(svc,child),'Metadata':{'OS':{'Family':'debian' if svc!='caddy' else 'alpine','Name':'13.8'},'ImageConfig':{'architecture':arch,'os':'linux'}},'Results':[{'Class':'os-pkgs','Type':'debian' if svc!='caddy' else 'alpine','Vulnerabilities':[]}]}
+            report={'SchemaVersion':2,'ArtifactType':'container_image','ArtifactName':C.image(svc,child),'Metadata':{'OS':{'Family':'debian' if svc in ('agent','panel') else 'alpine','Name':'13.8'},'ImageConfig':{'architecture':arch,'os':'linux'}},'Results':[{'Class':'os-pkgs','Type':'debian' if svc in ('agent','panel') else 'alpine','Vulnerabilities':[]}]}
             (base/f'final-{svc}-{arch}.json').write_text(json.dumps(report));(base/f'policy-{svc}-{arch}.json').write_text('{}');(base/f'sbom-{svc}-{arch}.json').write_text(json.dumps({'bomFormat':'CycloneDX','components':[{'name':'test'}]}))
     return tmp_path
 

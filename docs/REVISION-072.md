@@ -1,4 +1,6 @@
-# Revisión técnica — 0.7.0-beta.2
+# Revisión técnica original — 0.7.0-beta.2
+
+Informe histórico previo a R1. Para el estado actual ver [REVISION-072-R1.md](REVISION-072-R1.md).
 
 Base: ZIP de 0.7.0-beta.1 cuyo SHA-256 fue verificado; parche de estadísticas aplicado mediante `git apply --check` y `git apply`. Se conserva el motor de cuotas, ledger, dependencias y el flujo paralelo de publicación. Se modifica el agente solo en la configuración de red/diagnóstico para Pi-hole, y el panel en DNS, portal, personalización y refresco de estadísticas. Migraciones aditivas: `peers.dns_mode` por defecto `custom` para datos históricos, `portal_keys.encrypted` nullable. No se regeneran claves de WireGuard o del portal automáticamente en peers existentes.
 

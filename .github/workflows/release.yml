@@ -84,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [agent, panel, caddy]
+        service: [agent, panel, caddy, pihole]
     env:
       SERVICE: ${{ matrix.service }}
       COMMIT: ${{ needs.prepare.outputs.commit }}
@@ -148,6 +148,7 @@ jobs:
             agent) docker run --rm --network none --entrypoint python "$REF" -c 'import sqlite3,socket,ssl; import ledger,quota,telemetry';;
             panel) docker run --rm --network none --entrypoint python "$REF" -c 'import fastapi,starlette,uvicorn,jinja2,cryptography,PIL,sqlite3';;
             caddy) NWV_TEST_CADDY_IMAGE="$REF" bash tests/compose-check.sh;;
+            pihole) docker run --rm --network none --entrypoint /bin/sh "$REF" -ec 'command -v pihole-FTL; v=$(apk info -v libxml2 | sed -n "s/^libxml2-//p"); test -n "$v"; case "$(apk version -t "$v" 2.13.9-r5)" in "="|">") ;; *) exit 1;; esac';;
           esac
       - name: Scan final amd64
         id: scan_amd64

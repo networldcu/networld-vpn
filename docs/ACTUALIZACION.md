@@ -31,7 +31,7 @@ Si el hash no coincide, detenerse. Ejecutar `bash upgrade.sh` y escribir `UPGRAD
 
 ## 3. Alternativa: actualización desde GitHub
 
-Solo después de publicar el release y hacer públicas las tres imágenes, siguiendo [GITHUB.md](GITHUB.md). Descargar el bootstrap de esa versión y revisar antes de ejecutar. Usar el bootstrap de esta nueva versión para evitar el visor obligatorio del bootstrap anterior.
+Solo después de publicar el release y hacer públicas las cuatro imágenes, siguiendo [GITHUB.md](GITHUB.md). Descargar el bootstrap de esa versión y revisar antes de ejecutar. Usar el bootstrap de esta nueva versión para evitar el visor obligatorio del bootstrap anterior.
 
 ```bash
 cd /root
@@ -40,7 +40,7 @@ curl -fL --proto '=https' --proto-redir '=https' https://github.com/networldcu/n
 bash nwv-bootstrap-07.sh 0.7.0-beta.2 upgrade
 ```
 
-Confirmar `PROCEED` directamente (sin visor obligatorio) tras verificar la procedencia del release y `UPGRADE` para iniciar. El bootstrap comprueba el SHA-256 del ZIP y su estructura. El manifiesto fija los digests de las tres imágenes. Si una descarga falla, el actualizador no detiene el stack. No usar credenciales de GitHub en servidores de usuarios. El SHA-256 publicado junto al ZIP no constituye firma independiente. Los bootstrap de beta.7 y anteriores no reconocen RC. Descarga el bootstrap nuevo; el panel RC muestra comandos separados de descarga y ejecución. Verificar las notas de la versión objetivo primero.
+Confirmar `PROCEED` directamente (sin visor obligatorio) tras verificar la procedencia del release y `UPGRADE` para iniciar. El bootstrap comprueba el SHA-256 del ZIP y su estructura. El manifiesto fija los digests de las cuatro imágenes. Si una descarga falla, el actualizador no detiene el stack. No usar credenciales de GitHub en servidores de usuarios. El SHA-256 publicado junto al ZIP no constituye firma independiente. Los bootstrap de beta.7 y anteriores no reconocen RC. Descarga el bootstrap nuevo; el panel RC muestra comandos separados de descarga y ejecución. Verificar las notas de la versión objetivo primero.
 
 ## 4. Verificar
 
@@ -115,3 +115,7 @@ El agente reconstruye `lifetime_totals` de SQLite al iniciar, desde el históric
 ## Cambios beta.2
 
 El addon Pi-hole no se activa en una actualización existente. Después de validar el núcleo, seguir [PIHOLE.md](PIHOLE.md). Los peers existentes conservan DNS, claves y sesiones del portal. Los tokens históricos solo se guardaban como hash y no se recuperan; rotarlos individualmente si se desea exportarlos. Antes de rollback a una versión anterior, desactivar Pi-hole de forma segura según la guía, conservando el volumen. Los archivos y QR nuevos pueden contener credenciales del portal: mantenerlos confidenciales.
+
+## Nota de seguridad R1 (0.7.0-beta.2)
+
+Pi-hole sigue siendo opcional. Solo se habilita desde un ZIP publicado con digest auditado en `release-images.json`; no se permite usar directamente la imagen oficial vulnerable ni un tag mutable. Consultar [PIHOLE.md](PIHOLE.md). Antes de actualizar o revertir el núcleo, desactivar el addon siguiendo esa guía y reconfigurar todos los clientes afectados. Conservar Teleporter y respaldo cifrado.

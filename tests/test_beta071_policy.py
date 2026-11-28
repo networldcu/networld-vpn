@@ -9,12 +9,15 @@ BETA='0.7.0-beta.1'
 def test_reviewed_exceptions_for_current_beta(service):
     assert set(POLICY['versions'])=={'0.6.0-beta.7',BETA}
     assert POLICY['expires']=='2026-12-11'
+    assert POLICY['beta_series']==['0.7.0']
     assert len(POLICY['exceptions'])==53
     r=report()
     r['Results'][0]['Vulnerabilities']=[dict(Severity='HIGH',VulnerabilityID=e['cve'],PkgName=e['package'],InstalledVersion=e['version'],Status=e['status'],DataSource={'ID':'debian'}) for e in POLICY['exceptions']]
     out=G.evaluate(r,POLICY,service,'amd64',BETA,dt.date(2026,11,27))
     assert not out['blocked'] and len(out['temporary_exceptions'])==53
-    for version in ('0.7.0-beta.2','0.7.0-rc.1','0.7.0','1.0.0'):
+    for version in ('0.7.0-beta.2','0.7.0-beta.99'):
+        assert len(G.evaluate(r,POLICY,service,'amd64',version,dt.date(2026,11,27))['temporary_exceptions'])==53
+    for version in ('0.7.1-beta.1','0.8.0-beta.1','0.7.0-rc.1','0.7.0','1.0.0'):
         assert len(G.evaluate(r,POLICY,service,'amd64',version,dt.date(2026,11,27))['blocked'])==53
     assert len(G.evaluate(r,POLICY,service,'amd64',BETA,dt.date(2026,12,11))['blocked'])==53
 

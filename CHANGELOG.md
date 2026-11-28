@@ -1,3 +1,10 @@
+## 0.7.0-beta.2 — revisión de seguridad R1 (sin nuevo tag)
+
+- Pi-hole derivado de la imagen oficial fijada por digest; requiere libxml2 >= 2.13.9-r5 en Alpine 3.24.
+- Auditorías obligatorias de los cuatro componentes, AMD64 y ARM64, por digest y SBOM.
+- Excepciones Debian limitadas a las mismas 53 entradas, beta.7 y la serie 0.7.0-beta, hasta el vencimiento original; no aplican a Pi-hole, RC o estable.
+- Activación del addon solo desde release auditado.
+
 ## 0.7.0-beta.2 (source candidate, not approved for publication)
 
 - Optional Pi-hole 6 Docker addon, isolated bridge, gateway DNS forwarding TCP/UDP and loopback-only independent administration.

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "scope": "beta-only temporary risk acceptance; not a finding of non-exploitability",
+  "scope": "exact reviewed Debian 13 HIGH findings only; beta.7 and 0.7.0-beta series, until original expiry; not a finding of non-exploitability",
   "reviewed_on": "2026-11-27",
   "expires": "2026-12-11",
   "exceptions": [
@@ -591,5 +591,8 @@
   "versions": [
     "0.6.0-beta.7",
     "0.7.0-beta.1"
+  ],
+  "beta_series": [
+    "0.7.0"
   ]
 }

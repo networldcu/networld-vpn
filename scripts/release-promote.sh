@@ -7,7 +7,7 @@ manifest=$1; tag=$2
 refs=$(python3 - "$manifest" "$tag" <<'PY'
 import json,re,sys
 m=json.load(open(sys.argv[1])); assert m['repository']=='networldcu/networld-vpn' and 'v'+m['version']==sys.argv[2]
-for svc in ('agent','panel','caddy'):
+for svc in ('agent','panel','caddy','pihole'):
     ref=m['images'][svc]; assert re.fullmatch(r'ghcr\.io/networldcu/networld-vpn-'+svc+r'@sha256:[0-9a-f]{64}',ref); print(ref)
 PY
 )
