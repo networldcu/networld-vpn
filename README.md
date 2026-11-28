@@ -1,4 +1,4 @@
-# NETWORLD VPN · 0.6.0-beta.6
+# NETWORLD VPN · 0.6.0-beta.7
 
 Self-hosted, free and open-source WireGuard administration. Un servidor por panel; interfaz en español e inglés. GPL-3.0-only.
 
@@ -9,8 +9,8 @@ Self-hosted, free and open-source WireGuard administration. Un servidor por pane
 Descarga el kit completo, descomprímelo en un Ubuntu de laboratorio y revisa `install.sh` antes de ejecutarlo como administrador. El script solicita dominio, endpoint, red, DNS, idioma y proxy; crea `/opt/networld-vpn`, descarga imágenes por digest si el kit tiene manifiesto de release, o las construye localmente, y solicita la contraseña de administración. No instala clientes ni modifica sus ajustes. Para Docker ya instalado utiliza la instalación existente.
 
 ```sh
-unzip networld-vpn-0.6.0-beta.6.zip
-cd networld-vpn-0.6.0-beta.6
+unzip networld-vpn-0.6.0-beta.7.zip
+cd networld-vpn-0.6.0-beta.7
 sudo bash install.sh
 ```
 
@@ -59,3 +59,7 @@ Official NETWORLD mark supplied by the project owner, versioned PNG and multi-si
 ## 0.6.0-beta.6 — Cumulative upgrades and quota administration
 
 Direct additive schema upgrade from 0.4.0-beta.1, 0.5.0-beta.1 and 0.6.0-beta.1–5; source/target manifest, pre-upgrade validated cold backup, exact-origin rollback and compatibility metadata in release notes. Configurable warning/critical thresholds, temporary direction-specific quota bonuses, early calendar-period renewal and bulk profile assignment; portal service name, support link, message and 15-second refresh. The original quota enforcement remains sample-based. Cold restores validate archives and SQLite integrity and save the current data before replacing it. See [upgrade](docs/ACTUALIZACION.md), [quotas](docs/CUOTAS.md), [portal](docs/PORTAL.md), [review](docs/REVISION-06.md). Real Docker migration and rollback require lab validation.
+
+## 0.6.0-beta.7 — Maintenance, bounded requests and database performance
+
+See [maintenance](docs/MANTENIMIENTO.md), [review and benchmark](docs/REVISION-067.md), [upgrade and rollback](docs/ACTUALIZACION.md). Security scans are independent reports; review before tagging. No deletion of transfer history or hot backups. The web panel never executes Docker.

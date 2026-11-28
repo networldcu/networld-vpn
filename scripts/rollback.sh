@@ -39,4 +39,7 @@ cp -a "$B/code" "$D"
 cd "$D"
 docker compose up -d --no-build --force-recreate --wait
 bash scripts/verify.sh
+# Host report may refer to newer code/data; discard only sanitized exported reports.
+rm -f /var/lib/networld-vpn/exports/maintenance.json /var/lib/networld-vpn/exports/upgrade-history.json
+if [[ -f scripts/maintenance.sh ]]; then bash scripts/maintenance.sh history || true; fi
 printf 'Rollback complete. Newer state saved: %s\n' "$R"

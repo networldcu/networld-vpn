@@ -17,9 +17,9 @@ def load(file):
 def test_cumulative_manifest():
     mod=load(ROOT/'scripts/upgrade-path.py'); path=ROOT/'upgrade-compatibility.json'; data=json.loads(path.read_text())
     assert data['target']==app.VERSION
-    for v in ['0.4.0-beta.1','0.5.0-beta.1']+[f'0.6.0-beta.{i}' for i in range(1,6)]:
+    for v in ['0.4.0-beta.1','0.5.0-beta.1']+[f'0.6.0-beta.{i}' for i in range(1,7)]:
         mod.validate(path,v,app.VERSION)
-    for v in ['0.3.0-beta.1',app.VERSION,'0.6.0-beta.7','garbage']:
+    for v in ['0.3.0-beta.1',app.VERSION,'0.6.0-beta.8','garbage']:
         with pytest.raises(ValueError): mod.validate(path,v,app.VERSION)
     notes='NWV_UPGRADE_COMPATIBILITY: '+json.dumps(data)
     assert app.releases.compatibility(notes,app.VERSION,'0.6.0-beta.1') is True

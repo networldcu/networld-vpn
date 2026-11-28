@@ -46,3 +46,7 @@ Sintaxis Bash, JavaScript y estructura YAML comprobadas; PyYAML no interpreta la
 - Sintaxis Bash, JS y YAML analizada; las etiquetas especiales Compose se analizaron sintácticamente, no se ejecutó Compose ni Caddy. GitHub Actions conserva las comprobaciones de Compose/Caddy, build y acceso público GHCR.
 - No se ha ejecutado la renovación/bonificación contra una interfaz WireGuard real, la restauración ni rollback Docker. No se ha medido el rendimiento, probado Chromium para los cambios nuevos ni hecho una auditoría integral de dependencias o penetración. No hay backup en caliente. El historial de actualización es un TSV local de root, no un panel web.
 - Compatibilidad directa limitada a los orígenes declarados. Las versiones 0.1–0.3 requieren rutas intermedias. La migración usa inicialización aditiva de esquemas en los contenedores nuevos, no una cadena de instaladores. Los errores antes de mover el directorio pueden dejar el stack detenido; conservar el snapshot y seguir ACTUALIZACION.md. No publicar como estable.
+
+## 0.6.0-beta.7
+
+Ver [revisión y pruebas beta.7](REVISION-067.md) y [mantenimiento](MANTENIMIENTO.md).

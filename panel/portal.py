@@ -15,7 +15,8 @@ def init():
         c.executescript("""CREATE TABLE IF NOT EXISTS portal_keys(pid INTEGER PRIMARY KEY, digest TEXT UNIQUE NOT NULL);
         CREATE TABLE IF NOT EXISTS portal_sessions(digest TEXT PRIMARY KEY, pid INTEGER NOT NULL, expires INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS portal_sessions_pid ON portal_sessions(pid);
-        CREATE TABLE IF NOT EXISTS portal_attempts(ts INTEGER NOT NULL);""")
+        CREATE TABLE IF NOT EXISTS portal_attempts(ts INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS portal_sessions_expires ON portal_sessions(expires);""")
         c.execute('DELETE FROM portal_keys WHERE pid NOT IN (SELECT id FROM peers)')
         c.execute('DELETE FROM portal_sessions WHERE pid NOT IN (SELECT pid FROM portal_keys) OR expires<=?',(int(time.time()),))
 

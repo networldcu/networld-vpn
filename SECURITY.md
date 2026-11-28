@@ -15,3 +15,6 @@ This lab beta has not been security-audited or integration-tested. Do not use it
 ## 0.6.0-beta.6
 
 Quota bonuses are separate from base policy and expire at the defined renewal boundary. Portal support URLs are restricted to HTTPS or mailto; no HTML or arbitrary scripts are accepted. The portal remains read-only and session-scoped. Backup validation checks archive membership and SQLite integrity, not independent authenticity; use only trusted backups. Cold recovery copies contain sensitive data. No full security audit or real Docker restore test has been performed for this release.
+
+## 0.6.0-beta.7
+POST forms are bounded to 64 KiB. Maintenance JSON exports only aggregate counts, sizes, version and check results; the host-side command runs explicitly as root and the panel receives a read-only export. Dedicated CI workflow with contents: read runs pip-audit and Trivy (pinned action commit); no release token or package-write permission is granted. Review the results before tagging; scans are not an automatic release gate and have not been run locally. Existing capability separation is preserved. This is a beta, not an independent security audit or penetration test.

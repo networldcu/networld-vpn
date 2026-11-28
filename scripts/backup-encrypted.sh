@@ -25,6 +25,7 @@ STAMP=$(date -u +%Y%m%dT%H%M%SZ); TMP=$(mktemp -d "$BASE/tmp.XXXXXXXX")
 status() { printf '{"status":"%s","utc":"%s"}\n' "$1" "$(date -u +%FT%TZ)" > "$TMP/status.json"; chgrp 10001 "$TMP/status.json"; chmod 640 "$TMP/status.json"; mv -f "$TMP/status.json" "$EXPORT/status.json"; }
 finish() { rc=$?; if ((rc!=0)); then status failed || true; fi; rm -rf -- "$TMP"; exit "$rc"; }; trap finish EXIT
 bash scripts/backup.sh "$TMP/plain.tar.gz"
+python3 scripts/validate-backup.py --bundle "$TMP/plain.tar.gz"
 # Restore is intentionally console-only; the panel receives encrypted files only.
 gpg --batch --yes --pinentry-mode loopback --passphrase-file "$KEY" --symmetric --cipher-algo AES256 --output "$TMP/backup.gpg" "$TMP/plain.tar.gz"
 gpg --batch --pinentry-mode loopback --passphrase-file "$KEY" --decrypt "$TMP/backup.gpg" | cmp -s - "$TMP/plain.tar.gz"

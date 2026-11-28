@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-NWV_VERSION=0.6.0-beta.6
+NWV_VERSION=0.6.0-beta.7
 DEST=/opt/networld-vpn
 SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 [[ $EUID == 0 ]] || { echo 'Ejecutar como root / Run as root'; exit 1; }

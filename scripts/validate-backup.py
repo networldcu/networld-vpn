@@ -27,6 +27,21 @@ def main(panel,agent):
     validate(agent,'traffic.sqlite3',('traffic.sqlite3','server.key','peers.json'))
     print('Backup archives and SQLite integrity: OK')
 
+def bundle(path):
+    # Copy only the two named regular members; never extract arbitrary paths.
+    with tarfile.open(path,'r:gz') as t, tempfile.TemporaryDirectory() as tmp:
+        wanted={'panel-data.tar.gz','agent-data.tar.gz'}; seen=set()
+        for member in t:
+            name=str(pathlib.PurePosixPath(member.name))
+            if name not in wanted: continue
+            if not member.isfile() or name in seen: raise ValueError('Invalid nested archive')
+            seen.add(name)
+            with t.extractfile(member) as src, open(pathlib.Path(tmp)/name,'wb') as dst: shutil.copyfileobj(src,dst)
+        if seen!=wanted: raise ValueError('Missing nested archive')
+        main(*(pathlib.Path(tmp)/n for n in ('panel-data.tar.gz','agent-data.tar.gz')))
+
 if __name__=='__main__':
-    try: main(*sys.argv[1:])
+    try:
+        if len(sys.argv)==3 and sys.argv[1]=='--bundle': bundle(sys.argv[2])
+        else: main(*sys.argv[1:])
     except (OSError,ValueError,sqlite3.Error,tarfile.TarError) as exc: sys.exit('Backup validation failed: '+str(exc))

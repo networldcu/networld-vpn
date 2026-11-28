@@ -35,3 +35,7 @@ Introduce la frase de paso, confirma `RESTORE` tras verificar que es el archivo 
 ## Validación desde beta.6
 
 Antes de sobrescribir los datos, el restaurador comprueba los miembros permitidos del archivo, la versión/configuración exactas, los dos archivos internos y la integridad SQLite. Guarda el estado actual en `/root/networld-vpn-before-restore-*/recovery.tar.gz` y muestra su ruta. Ese archivo es sensible y no cifrado; protegerlo y conservarlo hasta validar. Puede restaurarse con `bash scripts/restore.sh RUTA_REAL` si la versión/configuración coinciden. No es una copia en caliente; no incluye datos de Caddy. La restauración real sigue requiriendo prueba en clon.
+
+## 0.6.0-beta.7
+
+La copia cifrada programada o manual ahora comprueba la integridad SQLite de los dos archivos internos después de la captura fría y antes del cifrado y la publicación. La copia anterior no se elimina si falla esta nueva validación; la retención solo se ejecuta después de crear y verificar una nueva copia cifrada. El módulo de notificaciones existente consume `status.json` y puede avisar de fallos cuando el administrador lo activa. No se comprueban automáticamente las copias antiguas, ni se incluyen volúmenes Caddy en el respaldo de datos. Usar snapshot separado. No se implementa todavía respaldo en caliente.

@@ -11,6 +11,20 @@ class Ledger:
             CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS handshakes(public TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(public,ts));
             CREATE INDEX IF NOT EXISTS handshakes_ts ON handshakes(ts);''')
+        # Rebuild derived totals on start, in one transaction. The original hourly ledger
+        # remains authoritative; rollback to earlier code leaves it intact.
+        with closing(self.connect()) as c,c:
+            c.execute('BEGIN IMMEDIATE')
+            c.execute('CREATE TABLE IF NOT EXISTS lifetime_totals(public TEXT PRIMARY KEY, up INTEGER NOT NULL, down INTEGER NOT NULL)')
+            c.execute('DELETE FROM lifetime_totals')
+            c.execute('INSERT INTO lifetime_totals SELECT public,SUM(up),SUM(down) FROM hourly GROUP BY public')
+            c.execute('CREATE INDEX IF NOT EXISTS hourly_hour ON hourly(hour)')
+            c.execute("""CREATE TRIGGER IF NOT EXISTS hourly_total_insert AFTER INSERT ON hourly BEGIN
+                INSERT INTO lifetime_totals VALUES(NEW.public,NEW.up,NEW.down) ON CONFLICT(public) DO UPDATE SET up=up+NEW.up,down=down+NEW.down; END""")
+            c.execute("""CREATE TRIGGER IF NOT EXISTS hourly_total_update AFTER UPDATE OF up,down ON hourly BEGIN
+                UPDATE lifetime_totals SET up=up+NEW.up-OLD.up,down=down+NEW.down-OLD.down WHERE public=NEW.public; END""")
+            c.execute("""CREATE TRIGGER IF NOT EXISTS hourly_total_delete AFTER DELETE ON hourly BEGIN
+                UPDATE lifetime_totals SET up=up-OLD.up,down=down-OLD.down WHERE public=OLD.public; DELETE FROM lifetime_totals WHERE public=OLD.public AND NOT EXISTS(SELECT 1 FROM hourly WHERE public=OLD.public); END""")
     def connect(self):
         c=sqlite3.connect(self.path,timeout=10)
         c.execute('PRAGMA journal_mode=WAL'); c.execute('PRAGMA synchronous=FULL')
@@ -47,10 +61,15 @@ class Ledger:
             return [r[0] for r in c.execute('SELECT DISTINCT h.ts FROM handshakes h JOIN wanted w ON w.public=h.public ORDER BY h.ts DESC LIMIT 100')]
     def summary(self,start,end,zone=None,keys=None):
         with closing(self.connect()) as c:
-            totals=[list(r) for r in c.execute('SELECT public,SUM(up),SUM(down) FROM hourly GROUP BY public')]
-            selected=[list(r) for r in c.execute('SELECT public,SUM(up),SUM(down) FROM hourly WHERE hour>=? AND hour<? GROUP BY public',(start,end))]
+            c.execute('BEGIN')
+            totals=[list(r) for r in c.execute('SELECT public,up,down FROM lifetime_totals ORDER BY public')]
+            if zone is not None and keys is not None:
+                c.execute('CREATE TEMP TABLE selected_keys(public TEXT PRIMARY KEY)')
+                c.executemany('INSERT INTO selected_keys VALUES(?)',[(k,) for k in set(keys)])
+                totals=[list(r) for r in c.execute('SELECT t.public,t.up,t.down FROM selected_keys k JOIN lifetime_totals t ON t.public=k.public ORDER BY t.public')]
+            selected=[] if zone is not None else [list(r) for r in c.execute('SELECT public,SUM(up),SUM(down) FROM hourly WHERE hour>=? AND hour<? GROUP BY public',(start,end))]
             # UTC daily aggregates; payload bounded by validated range.
-            days=[list(r) for r in c.execute('SELECT hour-hour%86400,SUM(up),SUM(down) FROM hourly WHERE hour>=? AND hour<? GROUP BY 1 ORDER BY 1',(start,end))]
+            days=[] if zone is not None else [list(r) for r in c.execute('SELECT hour-hour%86400,SUM(up),SUM(down) FROM hourly WHERE hour>=? AND hour<? GROUP BY 1 ORDER BY 1',(start,end))]
             last=c.execute("SELECT value FROM metadata WHERE key='last_sample'").fetchone()
             if zone is not None:
                 from datetime import datetime
@@ -58,7 +77,8 @@ class Ledger:
                 z=ZoneInfo(zone); wanted=set(keys) if keys is not None else None
                 grouped={}; sel={}; totals=[r for r in totals if wanted is None or r[0] in wanted]
                 # Legacy UTC hourly buckets are assigned by their start, not individual packet time.
-                for pub,h,u,d in c.execute('SELECT public,hour,up,down FROM hourly WHERE hour>=? AND hour<?',(start,end)):
+                sql='SELECT h.public,h.hour,h.up,h.down FROM hourly h WHERE h.hour>=? AND h.hour<?' if keys is None else 'SELECT h.public,h.hour,h.up,h.down FROM selected_keys k CROSS JOIN hourly h ON h.public=k.public WHERE h.hour>=? AND h.hour<?'
+                for pub,h,u,d in c.execute(sql,(start,end)):
                     if wanted is not None and pub not in wanted: continue
                     day=datetime.fromtimestamp(h,z).date().isoformat()
                     prev=grouped.get(day,(0,0)); grouped[day]=(prev[0]+u,prev[1]+d)

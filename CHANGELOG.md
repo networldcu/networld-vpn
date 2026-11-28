@@ -1,3 +1,11 @@
+## 0.6.0-beta.7
+- Totales acumulados derivados transaccionalmente del histórico original; reconstrucción al iniciar y prueba de igualdad. Índices aditivos y consultas por peer acotadas.
+- Paginación de peers, registros y estadísticas (50 filas); se mantienen exportaciones y agregados completos dentro de límites existentes.
+- Centro de mantenimiento y exportación JSON administrativos de solo lectura; comprobaciones host de SQLite, permisos y coherencia, historial de actualizaciones completadas.
+- Límite de 64 KiB para cuerpos POST, incluidas peticiones fragmentadas; auditoría CI separada de dependencias e imágenes.
+- Validación SQLite de nuevas copias cifradas antes de publicar y rotar; mantiene copias frías y avisos existentes.
+- Actualización acumulativa desde 0.4.0-beta.1, 0.5.0-beta.1 y 0.6.0-beta.1–6.
+
 ## 0.6.0-beta.6
 
 - Actualización acumulativa declarada desde 0.4.0-beta.1, 0.5.0-beta.1 y 0.6.0-beta.1–5; copia fría validada, rollback al origen real, historial de actualización y compatibilidad publicada en notas.

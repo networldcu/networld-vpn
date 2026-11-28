@@ -58,4 +58,6 @@ cd "$DEST"
 docker compose up -d --no-build --wait --wait-timeout 120
 bash scripts/verify.sh
 printf '%s\t%s\t%s\t%s\n' "$STAMP" "$OLD" "$NEW" "$BACKUP" >> upgrade-history.tsv
+rm -f /var/lib/networld-vpn/exports/maintenance.json
+bash scripts/maintenance.sh history || echo 'Maintenance history export failed; retry manually' >&2
 printf '\nNETWORLD VPN %s\nBackup: %s\nRollback: bash %s/scripts/rollback.sh %s\n' "$(cat VERSION)" "$BACKUP" "$DEST" "$BACKUP"

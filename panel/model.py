@@ -47,6 +47,7 @@ def init():
         for col,decl in [('peer_name',"TEXT NOT NULL DEFAULT ''"),('actor',"TEXT NOT NULL DEFAULT ''"),('detail',"TEXT NOT NULL DEFAULT ''")]:
             if col not in {r[1] for r in c.execute('PRAGMA table_info(audit)')}: c.execute(f'ALTER TABLE audit ADD COLUMN {col} {decl}')
         c.execute('CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts)')
+        c.execute('CREATE INDEX IF NOT EXISTS peer_history_id ON peer_history(peer_id)')
     cipher(); secret_file('session.key' ,lambda:secrets.token_hex(32).encode())
 
 def ipv4_list(s, networks=False):

@@ -30,9 +30,10 @@ class Quotas:
         with closing(ledger.connect()) as c,c:
             c.executescript('''CREATE TABLE IF NOT EXISTS quotas(pid INTEGER PRIMARY KEY, up_limit INTEGER, down_limit INTEGER, total_limit INTEGER, period TEXT, zone TEXT, custom INTEGER, base_up INTEGER, base_down INTEGER, next_at INTEGER, blocked INTEGER DEFAULT 0);
             CREATE TABLE IF NOT EXISTS quota_bonuses(pid INTEGER, kind TEXT, amount INTEGER NOT NULL, PRIMARY KEY(pid,kind));
-            CREATE TABLE IF NOT EXISTS quota_events(id INTEGER PRIMARY KEY, pid INTEGER, ts INTEGER, action TEXT, up INTEGER, down INTEGER);''')
+            CREATE TABLE IF NOT EXISTS quota_events(id INTEGER PRIMARY KEY, pid INTEGER, ts INTEGER, action TEXT, up INTEGER, down INTEGER);
+            CREATE INDEX IF NOT EXISTS quota_events_pid_id ON quota_events(pid,id);''')
     def totals(self,c,identities):
-        bykey={r[0]:r[1:] for r in c.execute('SELECT public,SUM(up),SUM(down) FROM hourly GROUP BY public')}
+        bykey={r[0]:r[1:] for r in c.execute('SELECT public,up,down FROM lifetime_totals')}
         return {pid:tuple(sum(bykey.get(k,(0,0))[i] for k in keys) for i in (0,1)) for pid,keys in identities.items()}
     def event(self,c,pid,now,action,u,d):
         c.execute('INSERT INTO quota_events(pid,ts,action,up,down) VALUES(?,?,?,?,?)',(pid,now,action,u,d))

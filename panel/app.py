@@ -21,7 +21,7 @@ import events as event_meta
 from zoneinfo import available_timezones
 from datetime import datetime, timezone, timedelta
 
-VERSION='0.6.0-beta.6'
+VERSION='0.6.0-beta.7'
 DOMAIN=os.getenv('PANEL_DOMAIN','vpn.example.org')
 SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
@@ -60,8 +60,38 @@ async def lifespan(app):
     for t in (task,alerts):
         with contextlib.suppress(asyncio.CancelledError): await t
 
+class BoundedFormBody:
+    """All POST endpoints accept small forms; no upload endpoints exist."""
+    def __init__(self, app, limit=65536): self.app=app; self.limit=limit
+    async def __call__(self, scope, receive, send):
+        if scope['type']!='http' or scope['method']!='POST':
+            return await self.app(scope,receive,send)
+        headers=dict(scope.get('headers',[]))
+        try: declared=int(headers.get(b'content-length',b'0'))
+        except ValueError: declared=-1
+        if declared<0 or declared>self.limit:
+            return await Response('Request body too large',status_code=413)(scope,receive,send)
+        body=bytearray()
+        while True:
+            message=await receive()
+            if message['type']=='http.disconnect': return
+            part=message.get('body',b'')
+            if len(body)+len(part)>self.limit:
+                return await Response('Request body too large',status_code=413)(scope,receive,send)
+            body.extend(part)
+            if not message.get('more_body',False): break
+        first=True
+        async def replay():
+            nonlocal first
+            if first:
+                first=False
+                return {'type':'http.request','body':bytes(body),'more_body':False}
+            return await receive()
+        return await self.app(scope,replay,send)
+
 app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 app.add_middleware(SessionMiddleware,secret_key=(m.DATA/'session.key').read_text(),https_only=True,same_site='strict',max_age=8*3600,session_cookie='nwv_session')
+app.add_middleware(BoundedFormBody)
 app.add_middleware(TrustedHostMiddleware,allowed_hosts=[DOMAIN])
 base=Path(__file__).parent
 app.mount('/static',StaticFiles(directory=base/'static'),name='static')
@@ -239,7 +269,7 @@ def quota_overview(rows, policies, confirmed, now):
 @app.get('/')
 @app.get('/peers')
 @app.get('/dashboard/live')
-async def dashboard(req:Request,category:str=''):
+async def dashboard(req:Request,category:str='',page:int=1):
     live=req.url.path=='/dashboard/live'
     if not auth(req):
         if live: raise HTTPException(401,'Authentication required')
@@ -250,10 +280,12 @@ async def dashboard(req:Request,category:str=''):
     try: state=await asyncio.to_thread(call,'stats')
     except (OSError,ValueError,RuntimeError): state=None
     hist=await history_data(7,zone=zone_name())
-    q={}
+    q={}; quota_known=False
     if req.url.path=='/peers':
-        try: q=(await asyncio.to_thread(call,'quotas'))['policies']
-        except (OSError,ValueError,RuntimeError,KeyError): pass
+        snapshot=state.get('quota_snapshot') if state else None
+        sample=state.get('telemetry',{}).get('ts') if state else None
+        if isinstance(snapshot,dict) and sample and 0<=time.time()-sample<=20: q=snapshot; quota_known=True
+        # No extra enforcement from an ordinary read-only refresh. Unknown remains unconfirmed.
     total_up=total_down=recent=0; now=time.time()
     history_by_id=hist['by_id'] if hist else {}
     for p in rows:
@@ -277,7 +309,9 @@ async def dashboard(req:Request,category:str=''):
     quota_summary=quota_overview(rows,policies if isinstance(policies,dict) else {},fresh and isinstance(policies,dict),now)
     total_rate=tele.get('totals') if fresh else None
     chart_max=max([0.001]+[v for point in series for v in point[1:] if v is not None])
-    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
+    pager=None
+    if req.url.path=='/peers': rows,pager=paginate(rows,page,{'category':category})
+    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,pager=pager,quota_known=quota_known,categories=categories,category=category,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=req.url.path=='/peers',dashboard_live=req.url.path=='/',metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
 
 @app.get('/peers/new')
 def new(req:Request):
@@ -427,6 +461,12 @@ async def qr(req:Request,pid:int):
     require(req); cfg=await exported(pid); img=qrcode.make(cfg); out=io.BytesIO(); img.save(out,format='PNG')
     return Response(out.getvalue(),media_type='image/png')
 
+def paginate(rows,page,params,per_page=50):
+    from urllib.parse import urlencode
+    pages=max(1,(len(rows)+per_page-1)//per_page); page=max(1,min(page,pages))
+    def url(n): return '?'+urlencode({**params,'page':n})
+    return rows[(page-1)*per_page:page*per_page],{'page':page,'pages':pages,'total':len(rows),'prev':url(page-1) if page>1 else None,'next':url(page+1) if page<pages else None}
+
 def audit_retention(c):
     r=c.execute("SELECT value FROM settings WHERE key='audit_retention'").fetchone()
     return int(r[0]) if r and r[0] in ('0','30','90','365') else 0
@@ -466,9 +506,10 @@ async def audit_rows(query='',limit=1000,category='',level='',start='',end=''):
     return out[:limit],agent_available,days
 
 @app.get('/audit')
-async def logs(req:Request,q:str='',category:str='',level:str='',start:str='',end:str=''):
+async def logs(req:Request,q:str='',category:str='',level:str='',start:str='',end:str='',page:int=1):
     require(req); q=q[:100]; rows,available,days=await audit_rows(q,1000,category,level,start,end)
-    return render(req,'audit.html',rows=rows,q=q,category=category,level=level,start=start,end=end,available=available,days=days,meta=event_meta,human=human,zone=zone_name())
+    rows,pager=paginate(rows,page,dict(q=q,category=category,level=level,start=start,end=end))
+    return render(req,'audit.html',rows=rows,pager=pager,q=q,category=category,level=level,start=start,end=end,available=available,days=days,meta=event_meta,human=human,zone=zone_name())
 
 @app.get('/audit.csv')
 async def logs_csv(req:Request,q:str='',category:str='',level:str='',start:str='',end:str=''):
@@ -499,7 +540,7 @@ def help_page(req:Request):
 @app.get('/updates')
 def updates(req:Request):
     require(req)
-    return render(req,'updates.html',channel=update_channel(),result=None,checked_release=False,error=False)
+    return render(req,'updates.html',channel=update_channel(),result=None,checked_release=False,error=False,history=monitor.upgrade_history())
 
 @app.post('/updates')
 async def updates_check(req:Request):
@@ -510,7 +551,19 @@ async def updates_check(req:Request):
     result=None; error=False
     try: result=await asyncio.to_thread(releases.check,VERSION,channel)
     except (OSError,ValueError,TypeError): error=True
-    return render(req,'updates.html',channel=channel,result=result,checked_release=True,error=error)
+    return render(req,'updates.html',channel=channel,result=result,checked_release=True,error=error,history=monitor.upgrade_history())
+
+@app.get('/maintenance')
+async def maintenance_page(req:Request):
+    require(req)
+    report=await asyncio.to_thread(monitor.maintenance,m.DATA)
+    return render(req,'maintenance.html',report=report,human=human)
+
+@app.get('/maintenance.json')
+async def maintenance_json(req:Request):
+    require(req)
+    report=await asyncio.to_thread(monitor.maintenance,m.DATA)
+    return Response(json.dumps(report,ensure_ascii=False,indent=2),media_type='application/json',headers={'Content-Disposition':'attachment; filename="networld-vpn-maintenance.json"'})
 
 @app.get('/diagnostics')
 async def diagnostics(req:Request):
@@ -537,8 +590,8 @@ async def history_data(days=7,start=None,end=None,zone=None,filter_id=None):
     z=ZoneInfo(zone or 'UTC'); today=datetime.now(z).replace(hour=0,minute=0,second=0,microsecond=0)
     start=start or today-timedelta(days=days-1); end=end or today+timedelta(days=1)
     with m.db() as c:
-        mapping={r['public']:(r['peer_id'],r['name']) for r in c.execute('SELECT * FROM peer_history')}
-        active={r[0] for r in c.execute('SELECT id FROM peers')}
+        mapping={r['public']:(r['peer_id'],r['name']) for r in c.execute('SELECT * FROM peer_history'+(' WHERE peer_id=?' if filter_id is not None else ''),(filter_id,) if filter_id is not None else ())}
+        active={r[0] for r in c.execute('SELECT id FROM peers'+(' WHERE id=?' if filter_id is not None else ''),(filter_id,) if filter_id is not None else ())}
     keys=[k for k,(pid,name) in mapping.items() if pid==filter_id] if filter_id is not None else None
     args={'start':int(start.timestamp()),'end':int(end.timestamp())}
     if zone is not None or filter_id is not None: args.update(zone=zone or 'UTC',keys=keys)
@@ -572,13 +625,15 @@ async def get_period(period,start,end,filter_id):
     except (ValueError,OverflowError): raise HTTPException(400,'Invalid period (1–366 days)')
 
 @app.get('/statistics')
-async def statistics(req:Request,period:str='7',start:str='',end:str='',peer_id:str=''):
+async def statistics(req:Request,period:str='7',start:str='',end:str='',peer_id:str='',page:int=1):
     require(req)
     try: peer_id=int(peer_id) if peer_id else None
     except ValueError: raise HTTPException(400,'Invalid peer')
     hist=await get_period(period,start,end,peer_id)
     with m.db() as c: options=c.execute('SELECT peer_id,MAX(name) AS name FROM peer_history GROUP BY peer_id ORDER BY name').fetchall()
-    return render(req,'statistics.html',hist=hist,period=period,start=start,end=end,options=options,peer_id=peer_id,zone=zone_name(),refresh=True)
+    pager=None
+    if hist: hist['rows'],pager=paginate(hist['rows'],page,dict(period=period,start=start,end=end,peer_id=peer_id or ''))
+    return render(req,'statistics.html',hist=hist,pager=pager,period=period,start=start,end=end,options=options,peer_id=peer_id,zone=zone_name(),refresh=True)
 
 @app.get('/statistics.csv')
 async def statistics_csv(req:Request,period:str='7',start:str='',end:str='',peer_id:str=''):

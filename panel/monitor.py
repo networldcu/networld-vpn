@@ -27,3 +27,48 @@ def certificate(domain):
                 cert=tls.getpeercert()
                 return {'ok':True,'issuer':', '.join(v for part in cert['issuer'] for k,v in part if k in ('organizationName','commonName')),'start':cert['notBefore'],'end':cert['notAfter'],'days':int((ssl.cert_time_to_seconds(cert['notAfter'])-time.time())//86400),'tls':tls.version(),'target':target}
     except (OSError,ValueError): return {'ok':False,'target':target}
+
+# Only a fixed schema of aggregate fields crosses from host export to the panel.
+def read_export(name, root=Path('/exports')):
+    import json
+    try:
+        p=root/name
+        if p.is_symlink() or p.stat().st_size>256*1024: return None
+        with p.open() as f: return json.load(f)
+    except (OSError,ValueError,TypeError): return None
+
+def upgrade_history(root=Path('/exports')):
+    import re
+    rows=read_export('upgrade-history.json',root)
+    if not isinstance(rows,list): return []
+    version=r'\d+\.\d+\.\d+(?:-beta\.\d+)?'
+    return [{k:row[k] for k in ('stamp','source','target')} for row in rows[:100] if isinstance(row,dict) and all(isinstance(row.get(k),str) for k in ('stamp','source','target')) and re.fullmatch(r'\d{8}T\d{6}Z',row['stamp']) and all(re.fullmatch(version,row[k]) for k in ('source','target'))]
+
+def maintenance(data,root=Path('/exports')):
+    import datetime, re
+    report={'panel_bytes':None,'backup_bytes':None,'backup_count':None,'backup_status':None,'backup_utc':None,'host_check':None,'history':upgrade_history(root)}
+    def size(p):
+        return p.stat().st_size if p.is_file() and not p.is_symlink() else 0
+    try: report['panel_bytes']=sum(size(data/('vpn.sqlite3'+suffix)) for suffix in ('','-wal','-shm'))
+    except OSError: pass
+    try:
+        files=[p for p in root.glob('networld-vpn-*.tar.gz.gpg') if p.is_file() and not p.is_symlink()]
+        report['backup_count']=len(files); report['backup_bytes']=sum(size(p) for p in files)
+    except OSError: pass
+    def utc(s):
+        try: return datetime.datetime.strptime(s,'%Y-%m-%dT%H:%M:%SZ').strftime('%Y-%m-%dT%H:%M:%SZ')
+        except (ValueError,TypeError): return None
+    backup=read_export('status.json',root)
+    if isinstance(backup,dict):
+        report['backup_status']=backup.get('status') if backup.get('status') in ('ok','failed') else None
+        report['backup_utc']=utc(backup.get('utc'))
+    check=read_export('maintenance.json',root)
+    if isinstance(check,dict) and utc(check.get('utc')):
+        result={'utc':utc(check['utc'])}
+        if isinstance(check.get('version'),str) and re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.\d+)?',check['version']): result['version']=check['version']
+        for svc in ('panel','agent'):
+            v=check.get(svc)
+            if not isinstance(v,dict): continue
+            result[svc]={k:v[k] for k in ('integrity','bytes','permissions','totals_match') if k in v and ((k=='bytes' and type(v[k]) is int and v[k]>=0) or (k!='bytes' and type(v[k]) is bool))}
+        report['host_check']=result
+    return report

@@ -56,3 +56,4 @@ button:hover,.button:hover{filter:brightness(1.08);text-decoration:none}
 
 /* Grid items must align; inter-section spacing applies only to stacked cards. */
 .metrics>.card{margin:0}
+.pagination { margin-top: 16px; align-items: center; gap: 12px; flex-wrap: wrap; }

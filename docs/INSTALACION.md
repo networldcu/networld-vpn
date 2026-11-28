@@ -9,8 +9,8 @@ Docker ya instalado: comprobar `sudo docker info` y `sudo docker compose version
 ## 2. Instalar desde ZIP
 
 ```sh
-unzip networld-vpn-0.6.0-beta.6.zip
-cd networld-vpn-0.6.0-beta.6
+unzip networld-vpn-0.6.0-beta.7.zip
+cd networld-vpn-0.6.0-beta.7
 less install.sh
 sudo bash install.sh
 ```
@@ -91,3 +91,6 @@ Cuotas y limitaciones / Quota limitations: [CUOTAS.md](CUOTAS.md).
 ## 9. Administración 0.4
 
 El usuario inicial es `admin`; la contraseña es la indicada durante la instalación. Configurar nombre, usuario, correo opcional, zona horaria y TOTP desde Configuración. Ver [ADMINISTRACION.md](ADMINISTRACION.md), secciones 4–6, para gestión de sesiones y recuperación. El perfil de servidor permanece en lectura; no cambiar red, puerto ni endpoint desde el panel. Para copias cifradas, retención y temporizador leer [RESPALDOS.md](RESPALDOS.md). Deshabilitar el temporizador antes de retirar la instalación; conserva los respaldos externos por separado.
+
+## Mantenimiento (beta.7)
+Tras instalar, ejecutar `bash scripts/maintenance.sh check` desde `/opt/networld-vpn`. Ver Administración → Mantenimiento. Antes de desinstalar, revisar y descargar los informes o respaldos que necesites conservar; seguir la desinstalación documentada.
