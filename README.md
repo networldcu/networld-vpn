@@ -65,4 +65,4 @@ Direct additive schema upgrade from 0.4.0-beta.1, 0.5.0-beta.1 and 0.6.0-beta.1â
 See [maintenance](docs/MANTENIMIENTO.md), [review and benchmark](docs/REVISION-067.md), [upgrade and rollback](docs/ACTUALIZACION.md). Security scans are independent reports; review before tagging. No deletion of transfer history or hot backups. The web panel never executes Docker.
 
 ### Security review (beta.7 R2)
-The release gate preserves scanner reports and evaluates exact, temporary beta-only exceptions. Read [the risk review](docs/REVISION-SEGURIDAD-067-R2.md) before tagging. The release archive pins Caddy as well as the two application images; do not deploy unapproved candidate tags. A clean gate is not a claim of zero vulnerabilities.
+The release gate preserves scanner reports and evaluates exact, temporary beta-only exceptions. Read [the risk review](docs/REVISION-SEGURIDAD-067-R3.md) before tagging. The release archive pins Caddy as well as the two application images; do not deploy unapproved candidate tags. A clean gate is not a claim of zero vulnerabilities.

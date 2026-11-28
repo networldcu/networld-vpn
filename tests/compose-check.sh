@@ -28,5 +28,5 @@ done
 mkdir "$work/certs"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=vpn.example.org -addext 'subjectAltName=DNS:vpn.example.org' -keyout "$work/certs/key.pem" -out "$work/certs/fullchain.pem" >/dev/null 2>&1
 for file in Caddyfile Caddyfile.local Caddyfile.custom; do
-  docker run --rm --network none -e PANEL_DOMAIN=vpn.example.org -e 'PANEL_ALLOWED_CIDRS=0.0.0.0/0 ::/0' -v "$PWD/$file:/etc/caddy/Caddyfile:ro" -v "$work/certs:/certs:ro" caddy:2.10.2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+  docker run --rm --network none -e PANEL_DOMAIN=vpn.example.org -e 'PANEL_ALLOWED_CIDRS=0.0.0.0/0 ::/0' -v "$PWD/$file:/etc/caddy/Caddyfile:ro" -v "$work/certs:/certs:ro" caddy:2.11.9-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 done

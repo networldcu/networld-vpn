@@ -50,8 +50,8 @@ jobs:
         run: |
           set -eu
           if [[ $SERVICE == caddy ]]; then
-            docker pull caddy:2.10.2-alpine
-            docker tag caddy:2.10.2-alpine nwv-audit:caddy
+            docker pull caddy:2.11.9-alpine
+            docker tag caddy:2.11.9-alpine nwv-audit:caddy
           else
             docker build --pull --no-cache -t "nwv-audit:$SERVICE" "./$SERVICE"
           fi

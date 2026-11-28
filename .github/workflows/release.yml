@@ -75,7 +75,7 @@ jobs:
           PANEL_DIGEST: ${{ steps.panel.outputs.digest }}
         run: |
           set -euo pipefail
-          caddy_digest=$(docker buildx imagetools inspect docker.io/library/caddy:2.10.2-alpine | awk '/^Digest:/ {print $2; exit}')
+          caddy_digest=$(docker buildx imagetools inspect docker.io/library/caddy:2.11.9-alpine | awk '/^Digest:/ {print $2; exit}')
           export CADDY_DIGEST="$caddy_digest"
           python3 scripts/security-manifests.py >> "$GITHUB_OUTPUT"
       - name: Scan final agent/amd64
@@ -190,8 +190,8 @@ jobs:
           import os,pathlib,re,sys
           p=pathlib.Path(sys.argv[1]); ref=os.environ['CADDY_REF']
           assert re.fullmatch(r'docker\.io/library/caddy@sha256:[0-9a-f]{64}',ref)
-          s=p.read_text(); assert s.count('image: caddy:2.10.2-alpine')==1
-          p.write_text(s.replace('image: caddy:2.10.2-alpine','image: '+ref))
+          s=p.read_text(); assert s.count('image: caddy:2.11.9-alpine')==1
+          p.write_text(s.replace('image: caddy:2.11.9-alpine','image: '+ref))
           PY
           (cd "$work" && zip -qr "$GITHUB_WORKSPACE/$name.zip" "$name")
           sha256sum "$name.zip" > "$name.zip.sha256"
@@ -220,6 +220,6 @@ jobs:
           args=()
           if [[ $version == *-beta.* ]]; then args+=(--prerelease); fi
           cp CHANGELOG.md /tmp/nwv-release-notes.md
-          printf '\nSecurity: see docs/REVISION-SEGURIDAD-067-R2.md and security/beta-exceptions.json. Temporary HIGH exceptions may remain; not suitable for production.\n' >> /tmp/nwv-release-notes.md
+          printf '\nSecurity: see docs/REVISION-SEGURIDAD-067-R3.md and security/beta-exceptions.json. Temporary HIGH exceptions may remain; not suitable for production.\n' >> /tmp/nwv-release-notes.md
           printf '\nNWV_UPGRADE_COMPATIBILITY: %s\n' "$(python -c 'import json; print(json.dumps(json.load(open("upgrade-compatibility.json")),separators=(",",":")))')" >> /tmp/nwv-release-notes.md
           gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file /tmp/nwv-release-notes.md

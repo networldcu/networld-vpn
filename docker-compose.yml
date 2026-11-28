@@ -56,7 +56,7 @@ services:
       agent:
         condition: service_healthy
   caddy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     profiles: [caddy]
     environment:
