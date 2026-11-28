@@ -2,10 +2,16 @@ name: Publish beta or stable release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing unpublished release tag (must match main source)
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 jobs:
   security:
@@ -20,8 +26,13 @@ jobs:
     permissions:
       contents: write
       packages: write
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+          fetch-depth: 0
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
@@ -30,7 +41,12 @@ jobs:
           set -eu
           version=$(cat VERSION)
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
-          test "$GITHUB_REF_NAME" = "v$version"
+          test "$RELEASE_TAG" = "v$version"
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "$(git rev-parse HEAD)"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            git diff --exit-code "$GITHUB_SHA" HEAD -- . ':(exclude).github/workflows/release.yml'
+          fi
           python -c 'import json,pathlib; m=json.load(open("upgrade-compatibility.json")); assert m["target"]==pathlib.Path("VERSION").read_text().strip()'
           pip install -r panel/requirements.txt pytest httpx
           python -m pytest -q tests
@@ -207,9 +223,25 @@ jobs:
           for svc in agent panel caddy; do
             case "$svc" in agent) digest=$AGENT_DIGEST;; panel) digest=$PANEL_DIGEST;; caddy) digest=$CADDY_DIGEST;; esac
             image="ghcr.io/networldcu/networld-vpn-$svc"
-            docker buildx imagetools create --tag "$image:$GITHUB_REF_NAME" "$image@$digest"
-            actual=$(docker buildx imagetools inspect "$image:$GITHUB_REF_NAME" | awk '/^Digest:/ {print $2; exit}')
-            test "$actual" = "$digest"
+            echo "Promoting $svc: $digest"
+            promotion_rc=0
+            docker buildx imagetools create --tag "$image:$RELEASE_TAG" "$image@$digest" || promotion_rc=$?
+            actual=''
+            for attempt in 1 2 3; do
+              if inspection=$(docker buildx imagetools inspect "$image:$RELEASE_TAG"); then
+                actual=$(awk '$1 == "Digest:" && !found {print $2; found=1}' <<< "$inspection")
+                echo "$svc expected=$digest actual=$actual (attempt $attempt)"
+                [[ "$actual" == "$digest" ]] && break
+              fi
+              sleep 2
+            done
+            if [[ "$actual" != "$digest" ]]; then
+              echo "::error::Digest verification failed for $svc (promotion exit $promotion_rc): expected $digest; got $actual"
+              exit 1
+            fi
+            if [[ "$promotion_rc" != 0 ]]; then
+              echo "::warning::Promotion returned $promotion_rc for $svc, but registry confirms the exact audited digest."
+            fi
           done
       - name: Package immutable image references
         env:
@@ -264,4 +296,4 @@ jobs:
           cp CHANGELOG.md /tmp/nwv-release-notes.md
           printf '\nSecurity: see docs/REVISION-SEGURIDAD-067-R4.md and security/beta-exceptions.json. Temporary HIGH exceptions may remain; not suitable for production.\n' >> /tmp/nwv-release-notes.md
           printf '\nNWV_UPGRADE_COMPATIBILITY: %s\n' "$(python -c 'import json; print(json.dumps(json.load(open("upgrade-compatibility.json")),separators=(",",":")))')" >> /tmp/nwv-release-notes.md
-          gh release create "$GITHUB_REF_NAME" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" --verify-tag "${args[@]}" --title "NETWORLD VPN $GITHUB_REF_NAME" --notes-file /tmp/nwv-release-notes.md
+          gh release create "$RELEASE_TAG" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" --verify-tag "${args[@]}" --title "NETWORLD VPN $RELEASE_TAG" --notes-file /tmp/nwv-release-notes.md
