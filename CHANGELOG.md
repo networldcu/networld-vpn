@@ -1,4 +1,5 @@
 ## 0.6.0-beta.7
+- Revisión R4: setuptools 84.2.1; imagen Caddy compilada desde el commit upstream #8368 (sin nuevas excepciones); publicación por digest de tres imágenes; CI pendiente.
 - Revisión de seguridad R3: pip 26.3 en ambas imágenes; Caddy oficial 2.11.9-alpine en Compose, validación y auditorías preliminares y finales. Se conserva íntegra la política R2. CI pendiente.
 - Segunda revisión de seguridad: excepciones HIGH estrictamente delimitadas para esta beta hasta el 11/12/2026 (UTC), auditoría de Caddy y de los digests finales de ambas arquitecturas, informe completo y auditoría retrospectiva opcional. Cualquier hallazgo no autorizado bloquea la publicación. No apta para producción; CI pendiente.
 - Revisión de seguridad previa a publicación: actualización propuesta de FastAPI, Starlette, Python Multipart, Cryptography y Pillow; imágenes Python 3.12 sobre Debian 13 Trixie, actualización de paquetes APT y auditoría obligatoria antes del workflow de publicación. Pendiente de resultados de CI.

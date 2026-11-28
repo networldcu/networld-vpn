@@ -26,6 +26,11 @@ for svc in agent panel; do
   id=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q "$svc")")
   docker image tag "$id" "networld-vpn-$svc:rollback-$STAMP"
 done
+# Keep the old proxy image and its CA/config volumes intact for recovery.
+if [[ -n $(docker compose ps -q caddy 2>/dev/null) ]]; then
+  id=$(docker inspect --format '{{.Image}}' "$(docker compose ps -q caddy)")
+  docker image tag "$id" "networld-vpn-caddy:rollback-$STAMP"
+fi
 printf '%s\n' "$STAMP" > "$BACKUP/stamp"
 cp "$SRC/upgrade-compatibility.json" "$BACKUP/upgrade-compatibility.json"
 printf '%s\n' "$OLD" > "$BACKUP/source-version"

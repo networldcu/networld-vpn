@@ -34,3 +34,5 @@ Comprobar workflow Publish beta or stable release. Ya no hay aprobación manual 
 ## Revisión de seguridad previa al tag
 
 Si main ya contiene la primera beta.7 y no existe el tag ni el release, usar el mismo clon limpio y copiar encima los archivos del kit revisado después de verificar su SHA-256. Crear un nuevo commit, sin reescribir historia. Ver `REVISION-SEGURIDAD-067.md` y `REVISION-SEGURIDAD-067-R3.md`. Si el tag existe, no reutilizarlo ni modificar un release ya publicado.
+
+**R4:** consultar REVISION-SEGURIDAD-067-R4.md. El release introduce el paquete GHCR networld-vpn-caddy; hacerlo público si GitHub lo crea privado y repetir el job fallido. No crear el tag antes de que pasen Tests y Security audit.

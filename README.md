@@ -66,3 +66,5 @@ See [maintenance](docs/MANTENIMIENTO.md), [review and benchmark](docs/REVISION-0
 
 ### Security review (beta.7 R2)
 The release gate preserves scanner reports and evaluates exact, temporary beta-only exceptions. Read [the risk review](docs/REVISION-SEGURIDAD-067-R3.md) before tagging. The release archive pins Caddy as well as the two application images; do not deploy unapproved candidate tags. A clean gate is not a claim of zero vulnerabilities.
+
+R4: Caddy se construye desde un commit upstream corregido y se distribuye por digest en GHCR; véase [revisión de seguridad R4](docs/REVISION-SEGURIDAD-067-R4.md).

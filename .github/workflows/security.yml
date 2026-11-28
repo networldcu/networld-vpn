@@ -49,11 +49,10 @@ jobs:
           SERVICE: ${{ matrix.service }}
         run: |
           set -eu
+          docker build --pull --no-cache -t "nwv-audit:$SERVICE" "./$SERVICE"
           if [[ $SERVICE == caddy ]]; then
-            docker pull caddy:2.11.9-alpine
-            docker tag caddy:2.11.9-alpine nwv-audit:caddy
-          else
-            docker build --pull --no-cache -t "nwv-audit:$SERVICE" "./$SERVICE"
+            docker run --rm --entrypoint caddy nwv-audit:caddy version
+            NWV_TEST_CADDY_IMAGE=nwv-audit:caddy bash tests/compose-check.sh
           fi
       - name: Scan locally built image
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25

@@ -37,7 +37,10 @@ cd /opt
 mv "$D" "$R/code"
 cp -a "$B/code" "$D"
 cd "$D"
-docker compose up -d --no-build --force-recreate --wait
+if docker image inspect "networld-vpn-caddy:rollback-$S" >/dev/null 2>&1; then
+  docker image tag "networld-vpn-caddy:rollback-$S" networld-vpn-caddy:latest
+fi
+docker compose up -d --no-build --pull never --force-recreate --wait
 bash scripts/verify.sh
 # Host report may refer to newer code/data; discard only sanitized exported reports.
 rm -f /var/lib/networld-vpn/exports/maintenance.json /var/lib/networld-vpn/exports/upgrade-history.json

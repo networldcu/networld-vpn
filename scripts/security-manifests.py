@@ -16,7 +16,7 @@ def platforms(index):
 
 def main():
     for svc in ('agent','panel','caddy'):
-        base='docker.io/library/caddy' if svc=='caddy' else 'ghcr.io/networldcu/networld-vpn-'+svc
+        base='ghcr.io/networldcu/networld-vpn-'+svc
         digest=os.environ[svc.upper()+'_DIGEST']
         if not re.fullmatch(r'sha256:[0-9a-f]{64}',digest): raise ValueError('Invalid index digest')
         ref=base+'@'+digest
