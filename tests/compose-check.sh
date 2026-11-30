@@ -39,13 +39,37 @@ for mode in caddy local custom external; do
   [[ $mode == caddy ]] || args+=(-f "compose.$mode.yml")
   args+=(-f compose.pihole.yml)
   if [[ $mode == external ]]; then profile=; else profile=caddy; fi
-  COMPOSE_PROFILES="$profile" NWV_TLS_MODE="$mode" NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_PASSWORD=fixture-only NWV_PIHOLE_IMAGE=ghcr.io/networldcu/networld-vpn-pihole@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa docker compose "${args[@]}" config --format json > "$work/pihole-$mode.json"
+  COMPOSE_PROFILES="$profile" NWV_TLS_MODE="$mode" NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_AGENT_IP=172.31.254.3 NWV_PIHOLE_PASSWORD=fixture-only NWV_PIHOLE_IMAGE=ghcr.io/networldcu/networld-vpn-pihole@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa docker compose "${args[@]}" config --format json > "$work/pihole-$mode.json"
   python3 - "$work/pihole-$mode.json" <<'PY'
 import json,sys
 s=json.load(open(sys.argv[1]))['services']; p=s['pihole']
 assert [(x.get('host_ip'),int(x['published']),x['target']) for x in p['ports']]==[('127.0.0.1',18081,80)]
 assert set(s['agent']['networks'])=={'vpn-egress','dns-addon'} and s['agent']['networks']['vpn-egress']['gw_priority']==100
+assert s['agent']['networks']['dns-addon']['ipv4_address']=='172.31.254.3' and p['networks']['dns-addon']['ipv4_address']=='172.31.254.2'
+assert s['agent']['depends_on']['pihole']['condition']=='service_started' and s['agent']['depends_on']['pihole']['required'] is False
 assert 'dns-addon' not in s['panel']['networks'] and set(p['networks'])=={'dns-addon'}
 assert not p.get('privileged') and p['environment']['FTLCONF_dhcp_active']=='false'
 PY
 done
+
+# R1: private HTTPS overlay must not publish a new host port or grant Docker access.
+COMPOSE_PROFILES=caddy NWV_PIHOLE_HTTPS_DOMAIN=dns.example.org NWV_PIHOLE_WEB_PORTS=80,443s NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_AGENT_IP=172.31.254.3 NWV_PIHOLE_PASSWORD=fixture-only NWV_PIHOLE_IMAGE=ghcr.io/networldcu/networld-vpn-pihole@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa docker compose -f docker-compose.yml -f compose.pihole-https.yml -f compose.pihole.yml --env-file "$work/env" config --format json > "$work/pihole-https.json"
+python3 - "$work/pihole-https.json" <<'PYCODE'
+import json,sys
+s=json.load(open(sys.argv[1]))['services']; p=s['pihole']
+assert [(x.get('host_ip'),int(x['published']),x['target']) for x in p['ports']]==[('127.0.0.1',18081,80)]
+assert p['environment']['FTLCONF_webserver_port']=='80,443s'
+assert p['environment']['FTLCONF_webserver_domain']=='dns.example.org'
+assert p['environment']['FTLCONF_webserver_tls_cert']=='/etc/pihole/nwv-admin.pem'
+assert s['agent']['environment']['NWV_PIHOLE_HTTPS_DOMAIN']=='dns.example.org'
+assert any(v['target']=='/run/nwv-pihole-control' and v['read_only'] for v in s['panel']['volumes'])
+assert all('docker.sock' not in str(v) for v in s['panel']['volumes'])
+PYCODE
+# R4: Compose must preserve quoted password characters without interpolation.
+cp "$work/env" "$work/password-env"
+printf "NWV_PIHOLE_PASSWORD='%s'\n" 'Fixture@#!%+=.,:?-123' >> "$work/password-env"
+COMPOSE_PROFILES=caddy NWV_PIHOLE_SUBNET=172.31.254.0/29 NWV_PIHOLE_TARGET=172.31.254.2 NWV_PIHOLE_AGENT_IP=172.31.254.3 NWV_PIHOLE_IMAGE=ghcr.io/networldcu/networld-vpn-pihole@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa docker compose -f docker-compose.yml -f compose.pihole.yml --env-file "$work/password-env" config --format json > "$work/password.json"
+python3 - "$work/password.json" <<'PYCODE'
+import json,sys
+assert json.load(open(sys.argv[1]))['services']['pihole']['environment']['FTLCONF_webserver_api_password']=='Fixture@#!%+=.,:?-123'
+PYCODE

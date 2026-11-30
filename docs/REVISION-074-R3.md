@@ -1,0 +1,16 @@
+# NETWORLD VPN 0.7.0-beta.4 R3 — corrección de respaldo online (DEV)
+
+## Incidencia
+El workflow Tests #6, ejecución 46474014592, del commit 9ba6c2f, falla en el smoke Docker al comenzar el snapshot: `Online snapshot failed: unable to open database file`. Los cuatro servicios arrancaron y superaron los reinicios anteriores. El log no identifica la base exacta. Se reprodujo localmente una condición equivalente: SQLite WAL sin archivos auxiliares en directorio de solo lectura con usuario no privilegiado devuelve SQLITE_READONLY_DIRECTORY. La hipótesis principal es la incompatibilidad del montaje readonly con la coordinación WAL. No se confirma que sea la única causa del fallo remoto.
+
+## Corrección
+- Panel detenido: copiar DB y WAL/journal presentes a staging privado, reconstruir SHM con SQLite, comprobar metadatos antes/después. No modificar volumen original.
+- Agente y Pi-hole activos: conexión SQLite mode=ro y query_only, volumen montado RW exclusivamente para coordinación WAL/SHM; no usar immutable=1 sobre DB activa. El helper se ejecuta sin red, sin socket Docker, raíz RO, capacidades mínimas; se añaden SETUID/SETGID para ejecutar la captura como propietario de cada DB si difiere del helper. No se modifican datos lógicos, ni se cambian permisos del volumen de origen. La coordinación SQLite puede crear/borrar sidecars. El montaje RW reduce aislamiento respecto a R2; es un compromiso explícito del modo experimental. La salida temporal del propietario se crea en el staging protegido por directorio padre root-only.
+- Caddy sigue RO. No se copian archivos activos de base de datos a ciegas. Se detecta sustitución de DB y se añade identificación del volumen/DB en errores. Se mantiene validación de integridad, cifrado, recuperación del panel y copia fría predeterminada.
+- Transiciones directas R1 → R3 y R2 → R3, sin cambio de VERSION. Se actualizan etiqueta del panel y autorización del broker de Pi-hole para la revisión. No se cambia el agente, motor de cuotas, imágenes, dependencias, reglas ni excepciones.
+
+## Validación
+169 pruebas pytest locales aprobadas (165 heredadas + 4 regresiones), incluyendo WAL sin sidecars, volumen sin escritura para panel, DB con propietario distinto, transición R1/R2. El test del propietario necesita root; en pytest no privilegiado se omite, no se omite el smoke Docker. No Docker/Trivy/Pi-hole reales disponibles aquí. Ejecutar Tests y auditorías en DEV antes de actualizar. El smoke conserva pruebas de reinicio y captura de panel/agente real; la copia completa de Pi-hole y Caddy requiere prueba de laboratorio. La R3 no declara producción apta.
+
+## Pruebas de laboratorio
+Tras CI verde: snapshot, respaldo frío verificado, R1 → R3 (o R2 → R3) mediante `bash upgrade.sh --revision`. Verificar VERSION REVISION, contenedores, `maintenance.sh status`, `verify.sh --strict`, CA, cuotas, peers y DNS. Con peer de prueba conectado, ejecutar `bash scripts/backup-encrypted.sh --hot`, verificar, comparar StartedAt del agente/Pi-hole, restaurar únicamente en clon. Si falla, no omitir la prueba ni relajar permisos globales: mantener respaldo frío y recoger el error de volumen/DB. Resto de limitaciones y pruebas R2 en REVISION-074-R2.md. PROD sigue en beta.3.

@@ -1,5 +1,5 @@
 """Executed by host operator inside one container, no secret values in output."""
-import pathlib,sqlite3,stat,json,sys
+import pathlib,sqlite3,stat,json,sys,time
 
 def check(data,service):
     name='vpn.sqlite3' if service=='panel' else 'traffic.sqlite3'
@@ -9,6 +9,8 @@ def check(data,service):
         result['permissions']=all((data/f).is_file() and not (data/f).is_symlink() and stat.S_IMODE((data/f).stat().st_mode)&0o077==0 for f in files)
         result['bytes']=sum((data/(name+s)).stat().st_size for s in ('','-wal','-shm') if (data/(name+s)).is_file())
         with sqlite3.connect((data/name).resolve().as_uri()+'?mode=ro',uri=True,timeout=5) as c:
+            deadline=time.monotonic()+35
+            c.set_progress_handler(lambda: int(time.monotonic()>=deadline),10000)
             c.execute('PRAGMA query_only=ON'); c.execute('BEGIN')
             result['integrity']=c.execute('PRAGMA quick_check').fetchall()==[('ok',)]
             if service=='agent':

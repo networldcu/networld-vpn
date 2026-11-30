@@ -4,7 +4,7 @@ from email.message import EmailMessage
 import model as m
 import account
 
-KINDS={'quota_warning':('Cuota próxima a agotarse','Quota near limit'),'quota_blocked':('Cuota agotada','Quota exhausted'),'quota_renewed':('Cuota renovada','Quota renewed'),'expiry_soon':('Peer próximo a vencer','Peer expiring soon'),'expired':('Peer vencido','Peer expired'),'agent_down':('Agente sin respuesta','Agent unavailable'),'certificate':('Certificado próximo a vencer o sin verificar','Certificate expiring or unverified'),'backup_failed':('Copia de seguridad fallida','Backup failed')}
+KINDS={'quota_warning':('Cuota próxima a agotarse','Quota near limit'),'quota_blocked':('Cuota agotada','Quota exhausted'),'quota_renewed':('Cuota renovada','Quota renewed'),'expiry_soon':('Peer próximo a vencer','Peer expiring soon'),'expired':('Peer vencido','Peer expired'),'agent_down':('Agente sin respuesta','Agent unavailable'),'certificate':('Certificado próximo a vencer o sin verificar','Certificate expiring or unverified'),'backup_failed':('Copia de seguridad fallida','Backup failed'),'pihole_dns':('Pi-hole: resolución DNS no confirmada','Pi-hole: DNS resolution unconfirmed'),'pihole_certificate':('Pi-hole: certificado próximo a vencer o sin verificar','Pi-hole: certificate expiring or unverified')}
 
 def init():
     with m.db() as c:
@@ -45,7 +45,7 @@ def emit(c,kind,subject):
     if not pref or not any(pref): return
     c.execute('INSERT INTO notices(ts,kind,subject,seen,delivery) VALUES(?,?,?,?,?)',(int(time.time()),kind,str(subject)[:160],int(not pref[0]),'pending' if pref[1] else 'none'))
 
-def observe(agent,cert,backup=None):
+def observe(agent,cert,backup=None,dns=None,pihole_cert=None):
     now=int(time.time()); current={}
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
@@ -58,6 +58,8 @@ def observe(agent,cert,backup=None):
                 q=agent.get('policies',{}).get(pid,{})
                 current['quota_warning:'+pid]=('quota_warning',name,bool((any(q.get(k,0)>0 and used*100>=q[k]*warning for k,used in [('up',q.get('used_up',0)),('down',q.get('used_down',0)),('total',q.get('used_up',0)+q.get('used_down',0))]) if 'used_up' in q and 'used_down' in q else q.get('warning')) and not q.get('blocked'))); current['quota_blocked:'+pid]=('quota_blocked',name,bool(q.get('blocked')))
         if cert is not None: current['certificate:0']=('certificate','HTTPS',not cert.get('ok') or cert.get('days',0)<=14)
+        if pihole_cert is not None: current['pihole_certificate:0']=('pihole_certificate','Pi-hole HTTPS',not pihole_cert.get('ok') or pihole_cert.get('days',0)<=30)
+        if dns is not None: current['pihole_dns:0']=('pihole_dns','Pi-hole UDP/TCP',not dns)
         if backup is not None: current['backup_failed:0']=('backup_failed','Backup',backup.get('status')=='failed')
         for key,(kind,subject,active) in current.items():
             old=c.execute('SELECT active FROM notice_state WHERE key=?',(key,)).fetchone()

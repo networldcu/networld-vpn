@@ -13,3 +13,14 @@ jobs:
       - run: find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
       - run: bash tests/compose-check.sh
       - run: cp .env.example .env && docker compose config --quiet && docker compose build
+      - name: DEV real container smoke test
+        if: github.repository == 'networldcu/networld-vpn-dev'
+        run: bash tests/docker-smoke-dev.sh
+      - name: Synthetic pagination benchmark
+        run: python tests/benchmark074.py
+      - name: DEV browser layout smoke
+        if: github.repository == 'networldcu/networld-vpn-dev'
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python -m pytest -q tests/browser-r2.py

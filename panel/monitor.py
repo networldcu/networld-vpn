@@ -42,7 +42,7 @@ def upgrade_history(root=Path('/exports')):
     rows=read_export('upgrade-history.json',root)
     if not isinstance(rows,list): return []
     version=r'\d+\.\d+\.\d+(?:-(beta|rc)\.\d+)?'
-    return [{k:row[k] for k in ('stamp','source','target')} for row in rows[:100] if isinstance(row,dict) and all(isinstance(row.get(k),str) for k in ('stamp','source','target')) and re.fullmatch(r'\d{8}T\d{6}Z',row['stamp']) and all(re.fullmatch(version,row[k]) for k in ('source','target'))]
+    return [{**{k:row[k] for k in ('stamp','source','target')},'status':row.get('status') if row.get('status') in ('completed','failed','recovered') else 'completed','phase':row.get('phase') if row.get('phase') in ('prepare','snapshot','switch','verify','complete','recovery') else None} for row in rows[:100] if isinstance(row,dict) and all(isinstance(row.get(k),str) for k in ('stamp','source','target')) and re.fullmatch(r'\d{8}T\d{6}Z',row['stamp']) and all(re.fullmatch(version,row[k]) for k in ('source','target'))]
 
 def maintenance(data,root=Path('/exports')):
     import datetime, re
@@ -66,6 +66,10 @@ def maintenance(data,root=Path('/exports')):
             stamp=datetime.datetime.strptime(report['backup_utc'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
             age=(datetime.datetime.now(datetime.timezone.utc)-stamp).total_seconds()
             if age>=0: report['backup_age_hours']=int(age//3600)
+    verified=read_export('backup-verify.json',root)
+    report['backup_verify']=None
+    if isinstance(verified,dict) and verified.get('status') in ('ok','failed') and utc(verified.get('utc')):
+        report['backup_verify']={'status':verified['status'],'utc':utc(verified['utc'])}
     check=read_export('maintenance.json',root)
     if isinstance(check,dict) and utc(check.get('utc')):
         result={'utc':utc(check['utc'])}
@@ -74,5 +78,35 @@ def maintenance(data,root=Path('/exports')):
             v=check.get(svc)
             if not isinstance(v,dict): continue
             result[svc]={k:v[k] for k in ('integrity','bytes','permissions','totals_match') if k in v and ((k=='bytes' and type(v[k]) is int and v[k]>=0) or (k!='bytes' and type(v[k]) is bool))}
+        if isinstance(check.get('pihole'),dict): result['pihole']={k:check['pihole'].get(k) is True for k in ('udp','tcp')}
         report['host_check']=result
     return report
+
+
+def pihole_certificate(domain,root=Path('/exports'),now=None):
+    import datetime
+    if not domain: return None
+    r=read_export('pihole-cert.json',root)
+    if not isinstance(r,dict) or r.get('domain')!=domain or type(r.get('ok')) is not bool: return None
+    try:
+        stamp=datetime.datetime.strptime(r['utc'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp()
+        age=(time.time() if now is None else now)-stamp
+        if age<0 or age>48*3600: return None
+        days=r.get('days')
+        if r['ok'] and (type(days) is not int or not -1<=days<=10000): return None
+        return {'ok':r['ok'],'days':days if r['ok'] else None,'utc':r['utc']}
+    except (KeyError,ValueError,TypeError): return None
+
+
+def pihole_summary(domain,root=Path('/exports'),now=None):
+    import datetime
+    if not domain: return None
+    r=read_export('pihole-summary.json',root)
+    if not isinstance(r,dict) or r.get('domain')!=domain or r.get('ok') is not True: return None
+    try:
+        stamp=datetime.datetime.strptime(r['utc'],'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc).timestamp()
+        age=(time.time() if now is None else now)-stamp
+        values={k:r[k] for k in ('total','blocked','domains')}
+        if not 0<=age<=3600 or any(type(v) is not int or not 0<=v<=2**63-1 for v in values.values()) or values['blocked']>values['total']: return None
+        return {**values,'utc':r['utc']}
+    except (KeyError,ValueError,TypeError): return None

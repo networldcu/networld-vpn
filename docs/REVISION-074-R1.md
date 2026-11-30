@@ -1,0 +1,27 @@
+# NETWORLD VPN 0.7.0-beta.4 R1 — DEV
+
+## Incidencias y cambios
+
+En la actualización inicial a beta.4, Docker comunicó `Address already in use` al arrancar Pi-hole. Iniciar Pi-hole antes del agente recuperó el stack. No se capturó el ocupante de la dirección durante el fallo: conflicto de asignación dinámica es hipótesis consistente con el código, no prueba concluyente. El diagnóstico suspendido (`T`) retuvo el lock y la CA pública no se volvió a exportar tras interrumpirse el upgrade. La recuperación manual de laboratorio confirmó DNS UDP/TCP, servicios en ejecución y CA exportada.
+
+- El puente dedicado tiene únicamente dos servicios con IPv4 explícita. Se conserva Pi-hole y se elige otra dirección utilizable excluyendo gateway, red y broadcast. Se decidió asignación estática para ambos, en vez de modificar `ip_range`, porque así se evita recrear el puente existente. Se admite el rango privado /24–/29 soportado por el instalador; una red alterada externamente o con endpoints ajenos detiene el upgrade antes de la parada. No modificar red ajena ni ampliar permisos del firewall.
+- `start-stack.sh` arranca Pi-hole y espera su salud antes del núcleo en actualización, respaldo, restauración y rollback. La dependencia Compose normal es opcional, con condición service_started, para no imponer un bloqueo por salud del DNS a usuarios sin ese addon. Las operaciones de mantenimiento sí deben verificar DNS antes de darse por finalizadas. Se mantiene el acceso por SSH independiente.
+- `maintenance.sh status` comprueba servicios, comunicación y DNS sin SQLite; `check` conserva comprobación SQLite/contabilidad y exporta informe. Muestra avance. Probes Docker de lectura no interactivos, stdin cerrado, FD del lock cerrado en procesos Docker; el supervisor conserva el lock. `bounded-exec.py` controla el grupo de clientes con SIGTERM/SIGKILL y maneja señales. 45 s por SQLite y 15 s por DNS, más margen de terminación de 3 s. Dentro de SQLite, progress handler de 35 s limita consultas largas; no garantiza tiempo absoluto si el kernel/daemon está bloqueado en I/O. Un comando suspendido manualmente conserva el lock mientras el supervisor siga vivo: no borrar el lock. Usar Ctrl+C, no Ctrl+Z. Si no responde, diagnosticar procesos antes de terminarlos.
+- CA: se conserva la copia pública en actualización normal. Reemplazo atómico después de comprobaciones TLS y huella; cambio inesperado se rechaza. En restauración/rollback o desactivación sigue invalidándose export anterior para evitar confianza obsoleta. No se regenera la CA ni se cambia el dominio. Renovación automática no incluida.
+- `recover-upgrade.sh` permite verificar un intento fallido de la misma versión antes de añadir estado `recovered` al journal. El intento original no se elimina del TSV. Es una recuperación administrativa de estado, no un mecanismo de rollback automático ni restauración de datos.
+- El agente, motor de cuotas, dependencias, contabilidad, archivos de seguridad y política de excepciones no se modifican. No se publican imágenes o tags. Se mantiene beta.3 en PROD.
+
+## Validación requerida en DEV
+
+1. Ejecutar Tests, Security audit y Pi-hole optional addon audit; no renovar excepciones de seguridad automáticamente. El workflow de Tests incorpora stop/start repetido con Pi-hole real construido desde su Dockerfile en runner alojado DEV; no despliega ese tag local fuera de CI. Auditoría de distribución sigue separada.
+2. Snapshot y respaldo cifrado en laboratorio. Actualizar beta.4 initial con `--revision`. Confirmar que no hay conflicto IP, red y digest conservados, y que agente, panel, Pi-hole y Caddy responden. Probar también beta.3 a beta.4 R1 y arranque limpio con/sin Pi-hole.
+3. Comprobar `maintenance.sh status`, `check`, `verify.sh --strict`, cancelar un diagnóstico de lectura con Ctrl+C y comprobar lock disponible. No suspender operaciones de mutación. Verificar CA pública con huella anterior, URL privada y DNS TCP/UDP. Confirmar que peers autorizados conservan acceso y que los no autorizados no lo obtienen.
+4. Confirmar historial `recovered` mediante comando explícito para el intento fallido previo; mantener respaldo original. Crear nuevo respaldo cifrado R1, verificarlo, probar restauración y rollback en clon, no en servidor de producción. Comparar cuotas, consumo, claves, perfiles, reglas, DNS y certificados antes/después.
+
+## Límites
+
+El ZIP es de fuentes, no una imagen auditada. No se ha ejecutado Docker/Trivy/WireGuard real en el entorno de elaboración. Pruebas de procesos y fixtures locales no sustituyen pruebas con Compose real. Los trabajos pendientes de beta.4 (respaldo caliente, rotación automática de CA, actualización independiente Pi-hole, métricas y otros) no forman parte de R1. Las copias cifradas antiguas con Pi-hole no tienen la nueva variable y pueden no pasar la comparación estricta de `.env`: conservar kit antiguo y generar una copia nueva al validar R1. No desactivar la comprobación de restore.
+
+## Resultados locales de esta entrega
+
+155 pruebas superadas (141 heredadas y 14 nuevas). Pruebas nuevas: IPs privadas en tres subredes, cuatro direcciones no válidas, migración idempotente con endpoint ajeno rechazado, ruta de revisión, arranque simulado en orden, stdin y FD cerrados, timeout y cancelación de un proceso real local, contrato de conservación CA/recuperación y exportación fallida sin destruir la CA previa. Sintaxis Bash y YAML revisada (etiquetas Compose aceptadas por el analizador; no se ejecutó `docker compose config`). No se ha realizado nueva auditoría de imágenes.

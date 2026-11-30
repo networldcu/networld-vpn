@@ -12,7 +12,7 @@ import app,model as m
 @pytest.fixture
 def client():
     with m.db() as c:
-        for t in ('peer_history','peers','admin','attempts','audit','admin_sessions','login_challenges','recovery_codes','account','notices','notice_state','smtp_config','portal_keys','portal_sessions','portal_attempts'): c.execute(f'DELETE FROM {t}')
+        for t in ('delivery_links','peer_history','peers','admin','attempts','audit','admin_sessions','login_challenges','recovery_codes','account','notices','notice_state','smtp_config','portal_keys','portal_sessions','portal_attempts'): c.execute(f'DELETE FROM {t}')
         c.execute('INSERT INTO account(id) VALUES(1)'); c.execute('UPDATE notice_config SET panel=1,email=0'); c.execute('INSERT INTO admin VALUES(1,?)',(app.PH.hash('test-only-password-123'),))
     with patch.object(app,'call',side_effect=lambda op,**data: {'public':'test-public','peers':{}} if op=='stats' else {'applied':len(data['peers'])}):
         with TestClient(app.app,base_url='https://vpn.example.org') as c: yield c

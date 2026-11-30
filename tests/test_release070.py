@@ -5,7 +5,7 @@ from unittest.mock import patch
 from test_panel import client,login,app
 ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location('candidate',ROOT/'scripts/release-candidate.py'); C=importlib.util.module_from_spec(spec); spec.loader.exec_module(C)
-V='0.7.0-beta.2'; RC='0.7.0-rc.1'; SHA='a'*40; RUN='42'; INDEX='sha256:'+'a'*64
+V='0.7.0-beta.4'; RC='0.7.0-rc.1'; SHA='a'*40; RUN='42'; INDEX='sha256:'+'a'*64
 CHILDREN={'amd64':'sha256:'+'b'*64,'arm64':'sha256:'+'c'*64}
 
 def test_rc_semver_and_channels():

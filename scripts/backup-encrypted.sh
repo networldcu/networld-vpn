@@ -20,11 +20,14 @@ if [[ ${1:-} == --configure ]]; then
   echo 'Store passphrase separately from server. Never publish it.'; exit 0
 fi
 [[ -f $KEY && ! -L $KEY && $(stat -c '%u:%a' "$KEY") == 0:600 ]] || { echo 'Run --configure first'; exit 1; }
+mode=${1:-cold}
+[[ $# -le 1 && $mode =~ ^(cold|--hot)$ ]] || { echo 'Usage: backup-encrypted.sh [--configure|--hot]'; exit 1; }
+MAX_DAYS=${NWV_BACKUP_MAX_DAYS:-0}; [[ $MAX_DAYS =~ ^(0|[1-9][0-9]{0,3})$ ]] || exit 1
 KEEP=${NWV_BACKUP_KEEP:-7}; [[ $KEEP =~ ^[1-9][0-9]{0,2}$ ]] || exit 1
 STAMP=$(date -u +%Y%m%dT%H%M%SZ); TMP=$(mktemp -d "$BASE/tmp.XXXXXXXX")
 status() { printf '{"status":"%s","utc":"%s"}\n' "$1" "$(date -u +%FT%TZ)" > "$TMP/status.json"; chgrp 10001 "$TMP/status.json"; chmod 640 "$TMP/status.json"; mv -f "$TMP/status.json" "$EXPORT/status.json"; }
 finish() { rc=$?; if ((rc!=0)); then status failed || true; fi; rm -rf -- "$TMP"; exit "$rc"; }; trap finish EXIT
-bash scripts/backup.sh "$TMP/plain.tar.gz"
+if [[ $mode == --hot ]]; then bash scripts/backup-hot.sh "$TMP/plain.tar.gz" 9>&-; else bash scripts/backup.sh "$TMP/plain.tar.gz" 9>&-; fi
 python3 scripts/validate-backup.py --bundle "$TMP/plain.tar.gz"
 # Restore is intentionally console-only; the panel receives encrypted files only.
 gpg --batch --yes --pinentry-mode loopback --passphrase-file "$KEY" --symmetric --cipher-algo AES256 --output "$TMP/backup.gpg" "$TMP/plain.tar.gz"
@@ -32,6 +35,14 @@ gpg --batch --pinentry-mode loopback --passphrase-file "$KEY" --decrypt "$TMP/ba
 chgrp 10001 "$TMP/backup.gpg"; chmod 640 "$TMP/backup.gpg"
 OUT="$EXPORT/networld-vpn-$STAMP.tar.gz.gpg"; [[ ! -e $OUT ]]; mv "$TMP/backup.gpg" "$OUT"
 mapfile -t files < <(find "$EXPORT" -maxdepth 1 -type f -name 'networld-vpn-????????T??????Z.tar.gz.gpg' -printf '%f\n' | sort -r)
-for ((i=KEEP;i<${#files[@]};i++)); do rm -- "$EXPORT/${files[i]}"; done
+remaining=$((KEEP-1))
+for file in "${files[@]}"; do
+  [[ $file != "$(basename "$OUT")" ]] || continue
+  if ((remaining>0)); then remaining=$((remaining-1)); else rm -- "$EXPORT/$file"; fi
+done
+if (( MAX_DAYS > 0 )); then
+  # Keep the just-created verified backup, even if the clock changed.
+  find "$EXPORT" -maxdepth 1 -type f -name 'networld-vpn-????????T??????Z.tar.gz.gpg' ! -name "$(basename "$OUT")" -mtime "+$((MAX_DAYS-1))" -delete
+fi
 status ok
 printf '%s\n' "$OUT"

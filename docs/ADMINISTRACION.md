@@ -110,3 +110,6 @@ bash scripts/verify.sh
 ```
 
 Debe regresar a `0.3.0-beta.1`. Volver a utilizar su autenticación por contraseña. Revisar revocaciones, claves y contraseña restauradas antes de permitir acceso. No eliminar la copia posterior al rollback hasta comprobar todo. El rollback no ha sido probado con Docker real en esta entrega.
+
+## Beta.3 (desarrollo)
+Peers permite buscar nombre, IP, descripción y categoría, filtrar estado y DNS, ordenar y recordar tabla/tarjetas. Selecciona filas de la página (máximo 50) y confirma la acción masiva. Los iconos tienen ayuda y etiqueta accesible. En configuración del peer se crea/revoca el enlace de descarga temporal (1–1440 min); se consume una sola vez. Envía por canal seguro y no lo pegues en registros. En edición puedes generar o deshabilitar PSK y definir CIDR IPv4 permitidos. PSK nueva exige reimportar config/QR; conservar respaldo. AllowedIPs es ruta de cliente, no sustituye ACL. La ACL de servidor no reemplaza el firewall del host; verificar en laboratorio. Estadísticas individuales muestran tasas recientes cada cinco segundos. Tema automático en Configuración. Ver REVISION-073.md antes de instalar.

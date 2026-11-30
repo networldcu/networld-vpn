@@ -42,12 +42,17 @@ def init():
         INSERT OR IGNORE INTO peer_history SELECT public,id,name FROM peers;""")
         c.executescript("""CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS quota_profiles(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,policy TEXT NOT NULL);""")
-        for col,decl in [('category',"TEXT NOT NULL DEFAULT ''"),('expires','INTEGER NOT NULL DEFAULT 0'),('profile_id','INTEGER'),('dns_mode',"TEXT NOT NULL DEFAULT 'custom'")]:
+        for col,decl in [('category',"TEXT NOT NULL DEFAULT ''"),('expires','INTEGER NOT NULL DEFAULT 0'),('profile_id','INTEGER'),('dns_mode',"TEXT NOT NULL DEFAULT 'custom'"),('psk',"TEXT NOT NULL DEFAULT ''"),('acl',"TEXT NOT NULL DEFAULT ''")]:
             if col not in {r[1] for r in c.execute('PRAGMA table_info(peers)')}: c.execute(f'ALTER TABLE peers ADD COLUMN {col} {decl}')
         for col,decl in [('peer_name',"TEXT NOT NULL DEFAULT ''"),('actor',"TEXT NOT NULL DEFAULT ''"),('detail',"TEXT NOT NULL DEFAULT ''")]:
             if col not in {r[1] for r in c.execute('PRAGMA table_info(audit)')}: c.execute(f'ALTER TABLE audit ADD COLUMN {col} {decl}')
+        c.execute('CREATE TABLE IF NOT EXISTS delivery_links(digest TEXT PRIMARY KEY,pid INTEGER NOT NULL,expires INTEGER NOT NULL,config_digest TEXT NOT NULL)')
+        c.execute('DELETE FROM delivery_links WHERE pid NOT IN (SELECT id FROM peers)')
         c.execute('CREATE INDEX IF NOT EXISTS audit_ts ON audit(ts)')
         c.execute('CREATE INDEX IF NOT EXISTS peer_history_id ON peer_history(peer_id)')
+        c.execute('CREATE INDEX IF NOT EXISTS peers_category ON peers(category)')
+        c.execute('CREATE INDEX IF NOT EXISTS peers_expiry ON peers(expires)')
+        c.execute('CREATE INDEX IF NOT EXISTS peers_created ON peers(created,id)')
     cipher(); secret_file('session.key' ,lambda:secrets.token_hex(32).encode())
 
 def ipv4_list(s, networks=False):
@@ -120,16 +125,48 @@ def comment_header(peer,settings,portal_url='',token=None,version='',for_qr=Fals
     # Every line is a comment, including untrusted legacy peer names. Strip control characters.
     return ''.join('# '+''.join(ch if ch.isprintable() else ' ' for ch in line)+'\n' for line in lines)+'\n' if lines else ''
 
+def peer_security(form,current=None):
+    psk=current['psk'] if current else ''
+    mode=form.get('psk_mode','keep')
+    if mode=='generate': psk=cipher().encrypt(base64.b64encode(secrets.token_bytes(32))).decode()
+    elif mode=='disable': psk=''
+    elif mode!='keep': raise ValueError('invalid PSK mode')
+    acl=current['acl'] if current else ''
+    if 'acl_mode' in form:
+        if form['acl_mode']=='off': acl=''
+        elif form['acl_mode']=='allow':
+            acl=ipv4_list(str(form.get('acl','')),networks=True)
+            if not acl: raise ValueError('empty ACL')
+        else: raise ValueError('invalid ACL mode')
+    return psk,acl
+
+def pihole_https_domain():
+    domain=os.getenv('NWV_PIHOLE_HTTPS_DOMAIN','')
+    if not pihole_enabled() or not re.fullmatch(r'(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',domain): return ''
+    return domain
+
+def pihole_admin_keys(c):
+    import json
+    if not pihole_https_domain(): return set()
+    r=c.execute("SELECT value FROM settings WHERE key='pihole_admin_keys'").fetchone()
+    try:
+        keys=json.loads(r[0]) if r else []
+        if not isinstance(keys,list) or len(keys)>50 or any(not isinstance(k,str) for k in keys): return set()
+        return set(keys)
+    except (ValueError,TypeError): return set()
+
 def config(peer, server_public):
     private=cipher().decrypt(peer['private'].encode()).decode()
     lines=['[Interface]',f'PrivateKey = {private}',f"Address = {peer['ip']}/32"]
     dns=effective_dns(peer)
     if dns: lines.append(f'DNS = {dns}')
     routes=peer['routes']
-    if 'dns_mode' in peer.keys() and peer['dns_mode']=='pihole' and not any(SERVER in ipaddress.IPv4Network(r.strip()) for r in routes.split(',')):
+    with db() as c: admin_access=peer['public'] in pihole_admin_keys(c) if 'public' in peer.keys() else False
+    if (('dns_mode' in peer.keys() and peer['dns_mode']=='pihole') or admin_access) and not any(SERVER in ipaddress.IPv4Network(r.strip()) for r in routes.split(',')):
         routes+=f', {SERVER}/32'
     if peer['mtu']: lines.append(f"MTU = {peer['mtu']}")
     lines+=['','[Peer]',f'PublicKey = {server_public}',f'Endpoint = {ENDPOINT}:{PORT}',f"AllowedIPs = {routes}",f"PersistentKeepalive = {peer['keepalive']}"]
+    if 'psk' in peer.keys() and peer['psk']: lines.insert(lines.index('[Peer]')+2,'PresharedKey = '+cipher().decrypt(peer['psk'].encode()).decode())
     return '\n'.join(lines)+'\n'
 
 
