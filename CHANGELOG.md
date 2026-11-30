@@ -1,3 +1,59 @@
+# 0.7.0-beta.4 R4 (DEV)
+
+- Five separate client portal views with server-rendered pagination (20 records per page within the existing agent window), responsive layout and bilingual labels. Refresh preserves the selected view; logs remain stable until manual refresh.
+- Pi-hole password form uses 12–128 allowed ASCII characters, matching validation, optional generation and visibility, and inline-page messages instead of a JSON error for invalid form values. Current admin password, CSRF and 2FA remain required.
+- Host socket activation resolves or creates GID 10001, checks systemd status, socket mode and panel access before reporting success. No Docker socket access added.
+- Direct R1/R2/R3 → R4 supported; backup engine and images unchanged apart from panel source.
+
+# 0.7.0-beta.4 R3 (DEV)
+
+- Correct SQLite online snapshot on read-only mounted volumes when WAL/SHM do not exist. Stopped panel uses a private copy; live agent/Pi-hole use SQLite read-only connections with filesystem access for WAL coordination and database owner identity. No immutable mode.
+- Report volume/database on failure; keep real-container test enabled.
+- Allow direct R1 or R2 to R3 revision upgrade; no changes to image dependencies or cold backup defaults.
+
+# 0.7.0-beta.4 R2 (DEV)
+
+- Optional experimental online encrypted backup: quiesce only the panel, snapshot SQLite via backup API, preserve file metadata and reject changing files. Cold mode remains the default.
+- Optional retention by age in addition to count, after successful verified encryption.
+- Optional host-only TLS leaf certificate monitoring and separate aggregate Pi-hole API sampling with verified TLS, fixed schema and no exported client data or credentials.
+- Portal section navigation and mobile browser smoke test; bilingual new labels.
+- R1 to R2 revision path; DEV-only real-container online core volume snapshot test added, not run locally.
+- Legacy CA signer was discarded; automatic renewal, independent Pi-hole image upgrade and post-switch automatic data rollback remain pending.
+
+# 0.7.0-beta.4 R1 (DEV)
+
+- Distinct static IPs on the Pi-hole bridge, derived from existing configuration; no IPAM recreation or volume deletion.
+- Start Pi-hole first in maintenance operations; normal Compose dependency is optional so DNS failure is not a mandatory startup dependency for the core.
+- Read-only diagnostics without terminal stdin, bounded process-group cancellation, progress and quick status; retain exclusive maintenance lock in supervisor.
+- Preserve existing public CA during upgrades; verify before atomic replacement; reject unexpected CA change.
+- Explicit, verified recovery journal entry; no automatic destructive data rollback.
+- DEV CI includes real Pi-hole stop/start regression (not executed locally).
+
+# 0.7.0-beta.4 (DEV, initial)
+
+- Strict post-upgrade checks and failure journal; recovery of previous image tags before deployment switch.
+- SQL paging for static filters and bounded live-dashboard history cache.
+- Cold encrypted backup includes Caddy-managed storage; optional independent backup verification.
+- Pi-hole DNS alerts, maintenance status and CA expiry visibility.
+- Portal renewal history and layout adjustments.
+- DEV real-container smoke test definition and synthetic pagination benchmark.
+- Full hot backup, unattended post-switch rollback, certificate renewal and independent Pi-hole upgrades remain pending.
+
+## 0.7.0-beta.3 R2 (DEV)
+
+- DNS privado de Pi-hole configurado y comprobado sin sustituir registros existentes.
+- Primer peer administrativo opcional, CA pública descargable desde sesión autenticada y resumen de instalación.
+- Migración R1 → R2 conservando datos, exportación CA derivada tras recuperación, instrucciones para instalación nueva DEV con digest publicado de beta.2 y auditoría estricta.
+- Preguntas de instalación bilingües. Pruebas Docker reales pendientes.
+
+# 0.7.0-beta.3 — desarrollo
+
+- Dependencias asistidas, Pi-hole persistente en upgrade y copias frías, rotación de contraseña por consola.
+- Listado tabla/tarjetas, filtros, iconos, acciones masivas, tema automático, tasas por peer y enlaces de entrega de un uso.
+- PSK opcional y ACL IPv4 en el agente.
+- Actions Docker actualizadas, SHA-256 TXT adicional, guía DEV/PROD.
+- Pendientes: HTTPS privado de Pi-hole, rotación desde web y pruebas reales de red/migración.
+
 ## 0.7.0-beta.2 — revisión de seguridad R1 (sin nuevo tag)
 
 - Pi-hole derivado de la imagen oficial fijada por digest; requiere libxml2 >= 2.13.9-r5 en Alpine 3.24.
@@ -112,3 +168,9 @@
 
 - Initial WireGuard agent, panel, Docker Compose, Caddy/external proxy, CRUD, encrypted peer keys, QR/config downloads, current counters and backup/restore.
 - Validated by the administrator in an Ubuntu 24.04 lab with custom UDP port and NAT; not a stable release.
+
+### 0.7.0-beta.3 R1 (laboratorio)
+- Iconos de acciones compactos, símbolo de cuota propio, tema por icono, separación de filtros y controles de vista.
+- HTTPS nativo privado opcional de Pi-hole con autorización de peers por clave pública y CA dedicada.
+- Cambio de contraseña desde panel mediante broker local opcional, de operación única y sin Docker socket.
+- Actualización explícita de beta.3 original a R1 y rollback de revisión. Pendiente de pruebas reales.

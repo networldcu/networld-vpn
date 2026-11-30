@@ -6,7 +6,7 @@
     if (busy || document.hidden) return;
     busy = true;
     try {
-      const r = await fetch('/portal', {credentials:'same-origin',cache:'no-store',redirect:'follow'});
+      const r = await fetch(location.pathname + location.search, {credentials:'same-origin',cache:'no-store',redirect:'follow'});
       if (!r.ok) throw Error('request');
       const doc = new DOMParser().parseFromString(await r.text(),'text/html');
       const fresh = doc.querySelector('#portal-live[data-live="1"]');

@@ -3,8 +3,8 @@
 Beta source, not production-ready. Target hosts Ubuntu 24.04/26.04 LTS with WireGuard kernel support and Docker Engine + Compose v2. Use a dedicated disposable VM; review installer before running as root. Choose a non-overlapping RFC1918 IPv4 network, a valid public DNS name for the panel, and the endpoint. Public ACME mode requires reachable TCP 80/443 and valid DNS. Local CA or own PEM mode uses an alternate HTTPS port (8443 by default), no host 80/443 mapping, Compose >=2.24.4; WireGuard uses the selected UDP port. External proxy mode binds panel HTTP to host loopback, and requires a separately configured HTTPS proxy preserving Host. Keep the firewall enabled and review Docker port publication. Only manage networks you are authorized to administer.
 
 ```sh
-unzip networld-vpn-0.7.0-beta.2.zip
-cd networld-vpn-0.7.0-beta.2
+unzip networld-vpn-0.7.0-beta.3.zip
+cd networld-vpn-0.7.0-beta.3
 sudo bash install.sh
 cd /opt/networld-vpn
 sudo bash scripts/verify.sh
@@ -28,3 +28,5 @@ Run `sudo bash /opt/networld-vpn/scripts/maintenance.sh check` on the host. The 
 ### Optional Pi-hole addon
 
 See [PIHOLE.md](PIHOLE.md) for Spanish and English instructions. New peers receive a separate portal key automatically, encrypted at rest; old hashed keys remain valid and must be explicitly rotated to export them. Configuration comments can be disabled independently for QR. Treat exports as secrets. Statistics refresh every 30 seconds without full page reload.
+
+R2 first-run setup: once the official release exists, review and run `sudo bash networld-vpn-0.7.0-beta.3.bootstrap.sh 0.7.0-beta.3 install`. Choose optional Pi-hole, private HTTPS, the first administrative peer (only if the list is empty), and password-only panel control. The installer adds and verifies the private DNS record and exports the public CA. Download the peer and CA from the authenticated panel; independently verify the CA fingerprint and import it into the trusted store on your administrative device. No SSH forwarding normally needed. A DEV-only lab install may reuse the published beta.2 Pi-hole manifest copied as `dev-pihole-release.json` from the verified beta.2 ZIP, with fresh strict scans; production manifests take precedence. See INSTALACION.md for details. R1 upgrades use `upgrade.sh --revision`; `pihole.sh setup` completes DNS/CA without changing the existing certificate or permissions. Four images and eight architecture audits remain required for distribution. Not live-tested in this environment.

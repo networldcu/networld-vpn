@@ -4,7 +4,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 nwv && useradd -u 10001 -g 10001 -M nwv && install -d -m 0700 -o nwv -g nwv /data
-COPY app.py model.py monitor.py account.py notifications.py releases.py portal.py events.py ./
+COPY app.py model.py monitor.py account.py notifications.py releases.py portal.py events.py peer_listing.py ./
 COPY templates/ templates/
 COPY static/ static/
 # Installation tools are build-only; do not ship pip or its embedded vendor SBOM.

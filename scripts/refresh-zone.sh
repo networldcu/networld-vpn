@@ -4,6 +4,7 @@ set -Eeuo pipefail
 cd /opt/networld-vpn
 exec 8>/run/lock/networld-vpn-maintenance.lock
 flock -n 8 || { echo 'Maintenance already running'; exit 1; }
+docker() { command docker "$@" 8>&-; }
 z=$(bash scripts/host-zone.sh)
 sed -i '/^NWV_HOST_ZONE=/d' .env
 printf 'NWV_HOST_ZONE=%s\n' "$z" >> .env

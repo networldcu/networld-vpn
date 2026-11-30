@@ -15,3 +15,5 @@ release-images.json
 /tls-trust/
 
 /upgrade-history.tsv
+
+/dev-pihole-release.json

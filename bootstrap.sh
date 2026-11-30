@@ -4,6 +4,16 @@ set -Eeuo pipefail
 umask 077
 VERSION=${1:-}; ACTION=${2:-install}
 [[ $EUID == 0 && $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ && ( $ACTION == install || $ACTION == upgrade ) ]] || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade]'; exit 1; }
+missing=()
+for pair in curl:curl python3:python3 sha256sum:coreutils; do
+  command -v "${pair%%:*}" >/dev/null || missing+=("${pair#*:}")
+done
+if ((${#missing[@]})); then
+  . /etc/os-release
+  [[ ${ID:-} == ubuntu && ( ${VERSION_ID:-} == 24.04 || ${VERSION_ID:-} == 26.04 ) ]] || exit 1
+  read -rp 'Install required packages / Instalar dependencias? [y/N]: ' ans; [[ $ans == [yYsS] ]] || exit 1
+  apt-get update; apt-get install --no-remove -y "${missing[@]}"
+fi
 for cmd in curl python3 sha256sum; do command -v "$cmd" >/dev/null || { echo "Missing $cmd. Install curl, python3 and coreutils if needed, then retry."; exit 1; }; done
 NAME=networld-vpn-$VERSION.zip
 BASE=https://github.com/networldcu/networld-vpn/releases/download/v$VERSION
@@ -29,6 +39,6 @@ cd "networld-vpn-$VERSION"
 [[ $(cat VERSION) == "$VERSION" && -f release-images.json ]] || { echo 'Invalid release kit'; exit 1; }
 echo "Verified release $VERSION. Action: $ACTION."
 echo 'Run only releases you trust. The ZIP checksum verifies integrity, not an independent signature.'
-read -rp 'Type PROCEED to run the selected release as root: ' response
+read -rp 'Escribe / Type PROCEED: ' response
 [[ $response == PROCEED ]] || exit 1
 NWV_RELEASE_REQUIRED=1 bash "$ACTION.sh"

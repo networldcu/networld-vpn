@@ -1,0 +1,4 @@
+const peerLive=document.getElementById('peer-live');
+let peerBusy=false;
+async function peerSample(){if(document.hidden||peerBusy)return;peerBusy=true;const status=document.getElementById('peer-sample');try{const r=await fetch('/peers/'+peerLive.dataset.id+'/rates',{cache:'no-store',credentials:'same-origin',redirect:'error'});if(!r.ok)throw Error();const d=await r.json();for(const [id,v] of [['peer-up',d.upload],['peer-down',d.download]])document.getElementById(id).textContent=typeof v==='number'?v.toFixed(3)+' Mbps':'—';status.textContent=d.upload===null?status.dataset.wait:status.dataset.live+': '+new Date(d.ts*1000).toLocaleTimeString()}catch(_){status.textContent=status.dataset.wait;document.getElementById('peer-up').textContent='—';document.getElementById('peer-down').textContent='—'}finally{peerBusy=false}}
+peerSample();setInterval(peerSample,5000);document.addEventListener('visibilitychange',peerSample);

@@ -1,0 +1,7 @@
+# Optional private native HTTPS; placed before compose.pihole.yml to preserve addon detection.
+services:
+  pihole:
+    environment:
+      FTLCONF_webserver_domain: ${NWV_PIHOLE_HTTPS_DOMAIN:?private hostname required}
+      FTLCONF_webserver_tls_cert: /etc/pihole/nwv-admin.pem
+      FTLCONF_webserver_tls_validity: '0'

@@ -1,0 +1,14 @@
+[Unit]
+Description=NETWORLD VPN Pi-hole password request
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I /opt/networld-vpn/scripts/pihole-control.py
+User=root
+Group=root
+UMask=0077
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=300
+NoNewPrivileges=yes
+PrivateTmp=yes
