@@ -8,17 +8,16 @@ Panel libre y autohospedado para administrar WireGuard. Instálalo en tu propio 
 
 ## Instalación rápida
 
-**Versión pública: 0.7.0-beta.6 · R1 (beta).** Ubuntu 24.04 LTS recomendado; el instalador también admite 26.04 LTS. Necesitas acceso administrativo, conexión a Internet, un dominio apuntando al servidor y el puerto UDP de WireGuard accesible. Si ya tienes NETWORLD VPN, consulta [Actualización](docs/ACTUALIZACION.md) en vez de reinstalar.
+**Versión pública: 0.7.0-beta.7 · R1 (beta).** Ubuntu 24.04 LTS recomendado; el instalador también admite 26.04 LTS. Necesitas acceso administrativo, conexión a Internet, un dominio apuntando al servidor y el puerto UDP de WireGuard accesible. Si ya tienes NETWORLD VPN, consulta [Actualización](docs/ACTUALIZACION.md) en vez de reinstalar.
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.6/networld-vpn-0.7.0-beta.6.bootstrap.sh -o networld-vpn-install.sh
-less networld-vpn-install.sh
-sudo bash networld-vpn-install.sh 0.7.0-beta.6 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.7/networld-vpn-0.7.0-beta.7.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.7 install
 ```
 
-Revisa el script (pulsa `q` para salir de `less`), confirma `PROCEED` y completa el asistente. El instalador verifica el ZIP y descarga las imágenes oficiales por digest. No se requiere cuenta de GitHub ni token. Al finalizar, abre la URL HTTPS que muestra la consola.
+Confirma `PROCEED` y completa el asistente. Si Docker no está instalado, responde `s` para instalarlo automáticamente junto con Compose, Buildx y las dependencias; `n` cancela. Si ya existe, se conserva. En un Ubuntu sin `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`. Puedes revisar el script antes de ejecutarlo si lo deseas. El instalador verifica el ZIP y descarga las imágenes oficiales por digest. No se requiere cuenta de GitHub ni token. Al finalizar, abre la URL HTTPS que muestra la consola.
 
-[Guía paso a paso](docs/INSTALACION.md) · [English installation](docs/ENGLISH.md) · [Descargas oficiales](https://github.com/networldcu/networld-vpn/releases/tag/v0.7.0-beta.6)
+[Guía paso a paso](docs/INSTALACION.md) · [English installation](docs/ENGLISH.md) · [Descargas oficiales](https://github.com/networldcu/networld-vpn/releases/tag/v0.7.0-beta.7)
 
 ## Funciones
 
@@ -28,6 +27,18 @@ Revisa el script (pulsa `q` para salir de `less`), confirma `PROCEED` y completa
 - Pi-hole opcional como DNS, con administración privada por VPN.
 - Autenticación de dos factores, registros y respaldos cifrados.
 - HTTPS con Caddy, CA privada, certificado propio o proxy existente.
+
+## Capturas de pantalla
+
+Interfaz real de NETWORLD VPN con datos de demostración (no corresponde a un servidor de producción).
+
+### Panel de administración
+
+![Panel de administración de NETWORLD VPN](docs/images/panel.png)
+
+### Portal del cliente
+
+![Portal del cliente de NETWORLD VPN](docs/images/portal.png)
 
 ## Documentación
 
