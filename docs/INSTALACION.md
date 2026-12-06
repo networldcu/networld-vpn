@@ -5,21 +5,22 @@
 - Servidor Ubuntu 24.04 LTS (recomendado); el instalador admite también 26.04 LTS. Imágenes oficiales AMD64 y ARM64; valida la conectividad en tu plataforma.
 - Acceso SSH administrativo independiente de la VPN, conexión a Internet y espacio para imágenes y datos.
 - Dominio propio con DNS que apunte al servidor y endpoint WireGuard alcanzable desde tus clientes. Permitir en tu firewall el puerto UDP elegido (51820 por defecto) y el acceso HTTPS que decidas.
-- Docker Engine y Compose v2. El asistente ofrece instalar dependencias faltantes previa autorización. Pi-hole requiere además Docker >=28 y Compose >=2.33.1, Buildx y Trivy.
+- Docker Engine y Compose (plugin). No necesitas instalarlos previamente: si Docker no existe, acepta la instalación automática o cancela. Si ya está instalado, se conserva y se comprueba su funcionamiento. Pi-hole requiere además Docker >=28 y Compose >=2.33.1, Buildx y Trivy.
 
 No necesitas cuenta de GitHub, token, compilar imágenes ni preparar manifiestos. Si existe una instalación, usa [Actualización](ACTUALIZACION.md). Guarda un snapshot si compartes el servidor con otros servicios.
 
 ## 2. Instalar
 
-En el servidor, ejecuta:
+En el servidor, ejecuta (si falta `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`):
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.6/networld-vpn-0.7.0-beta.6.bootstrap.sh -o networld-vpn-install.sh
-less networld-vpn-install.sh
-sudo bash networld-vpn-install.sh 0.7.0-beta.6 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.7/networld-vpn-0.7.0-beta.7.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.7 install
 ```
 
-Sal de `less` con `q`. El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.
+El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.
+
+Si Docker no existe, responde `s` a la pregunta de instalación automática. Se instala desde el repositorio oficial de Docker, se inicia el servicio y se verifica Compose; si respondes `n` o pulsas Enter se cancela sin desplegar NETWORLD VPN. Si hay conflictos de paquetes o el servicio no responde, se detiene con un error; no elimina paquetes ni reemplaza instalaciones Docker existentes. El asistente conserva las confirmaciones de configuración y Pi-hole opcional.
 
 ## 3. Completar el asistente
 

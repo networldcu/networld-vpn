@@ -1,14 +1,15 @@
 # NETWORLD VPN — installation
 
-Self-hosted WireGuard management. Public release: 0.7.0-beta.6 R1 (beta). Ubuntu 24.04 LTS recommended; installer also accepts 26.04 LTS. Requires administrative SSH, Internet access, a reachable domain/endpoint and suitable UDP and HTTPS ports. Docker and Compose are required; the installer offers to install missing dependencies. Pi-hole additionally requires Docker >=28, Compose >=2.33.1, Buildx and Trivy.
+Self-hosted WireGuard management. Public release: 0.7.0-beta.7 R1 (beta). Ubuntu 24.04 LTS recommended; installer also accepts 26.04 LTS. Requires administrative SSH, Internet access, a reachable domain/endpoint and suitable UDP and HTTPS ports. No Docker preinstallation is required. If Docker is absent, the installer asks whether to install Engine, Compose, Buildx and required dependencies automatically; declining cancels installation. Existing Docker installations are preserved. Pi-hole additionally requires Docker >=28, Compose >=2.33.1, Buildx and Trivy.
+
+If `curl` is missing, install it first with `sudo apt-get update && sudo apt-get install -y curl`.
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.6/networld-vpn-0.7.0-beta.6.bootstrap.sh -o networld-vpn-install.sh
-less networld-vpn-install.sh
-sudo bash networld-vpn-install.sh 0.7.0-beta.6 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.7/networld-vpn-0.7.0-beta.7.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.7 install
 ```
 
-Press `q` to leave `less`. Review the release and type `PROCEED`. Enter your own domain, WireGuard endpoint, IPv4 subnet, UDP port and language. Choose whether to enable Pi-hole. Select public Caddy HTTPS if ports 80/443 are available, or the appropriate private CA, custom PEM or existing proxy mode. Confirm `INSTALL` and enter a strong administrator password (minimum 14 characters). Follow the optional Pi-hole prompts and confirmations. No GitHub account or registry token is required.
+Review the release and type `PROCEED`. Enter your own domain, WireGuard endpoint, IPv4 subnet, UDP port and language. Choose whether to enable Pi-hole. Select public Caddy HTTPS if ports 80/443 are available, or the appropriate private CA, custom PEM or existing proxy mode. Confirm `INSTALL` and enter a strong administrator password (minimum 14 characters). Follow the optional Pi-hole prompts and confirmations. No GitHub account or registry token is required.
 
 Open the HTTPS URL printed at the end. For a private CA, verify its fingerprint independently before trusting it. Sign in as `admin`, enable TOTP, create a peer and test WireGuard and DNS from a client.
 

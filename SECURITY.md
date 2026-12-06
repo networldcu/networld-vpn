@@ -1,6 +1,6 @@
 # Política de seguridad / Security policy
 
-NETWORLD VPN 0.7.0-beta.6 es una versión beta. El lanzamiento incluye informes de auditoría por imagen y arquitectura y SBOM. Las auditorías automatizadas no son una auditoría independiente ni garantizan ausencia de vulnerabilidades.
+NETWORLD VPN 0.7.0-beta.7 es una versión beta. El lanzamiento incluye informes de auditoría por imagen y arquitectura y SBOM. Las auditorías automatizadas no son una auditoría independiente ni garantizan ausencia de vulnerabilidades.
 
 La política de publicación conserva las excepciones temporales exactas declaradas en [security/beta-exceptions.json](security/beta-exceptions.json) para las versiones beta admitidas, con vencimiento excluyente el 11 de diciembre de 2026 UTC. No se aplican a Pi-hole, Caddy, hallazgos Python, CRITICAL ni versiones RC/estables. Consulta el informe de seguridad adjunto a cada [release](https://github.com/networldcu/networld-vpn/releases). No se amplía ni oculta la política mediante cambios de documentación.
 

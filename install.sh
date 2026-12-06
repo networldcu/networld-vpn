@@ -48,32 +48,36 @@ finish_install() {
 }
 trap finish_install EXIT
 [[ -f $SRC/docker-compose.yml ]] || { echo 'Usa el kit completo / Use the complete kit'; exit 1; }
+# Ask about Docker first; declining must not install any host packages.
+need_docker=no
+if ! type -P docker >/dev/null; then
+  echo 'Docker Engine no encontrado / Docker Engine not found.'
+  echo 'Se instalarán Docker Engine, Compose, Buildx y las dependencias necesarias desde APT. / Docker Engine, Compose, Buildx and required dependencies will be installed using APT.'
+  read -rp '¿Instalar Docker y continuar? / Install Docker and continue? [s/N]: ' ans
+  case ${ans,,} in s|si|sí|y|yes) need_docker=yes;; *) echo 'Instalación cancelada: Docker es necesario. / Installation cancelled: Docker is required.'; exit 1;; esac
+fi
 missing=()
 for pair in python3:python3 curl:curl ss:iproute2 ip:iproute2 openssl:openssl gpg:gnupg modprobe:kmod flock:util-linux; do
   command -v "${pair%%:*}" >/dev/null || missing+=("${pair#*:}")
 done
 if ((${#missing[@]})); then
   printf 'Dependencias necesarias / Required packages: %s\n' "${missing[*]}"
-  echo 'APT instalará estos paquetes del sistema antes del despliegue. / APT will install these system packages before deployment.'
-  read -rp 'Install required packages / Instalar dependencias? [y/N]: ' ans; [[ $ans == [yYsS] ]] || exit 1
-  apt-get update; apt-get install --no-remove -y "${missing[@]}"
+  if [[ $need_docker == no ]]; then
+    read -rp 'Install required packages / Instalar dependencias? [y/N]: ' ans
+    case ${ans,,} in s|si|sí|y|yes) ;; *) exit 1;; esac
+  fi
+  apt-get update 9>&-
+  DEBIAN_FRONTEND=noninteractive apt-get install --no-remove -y "${missing[@]}" 9>&-
 fi
-if command -v docker >/dev/null; then
-  bash "$SRC/scripts/ensure-compose.sh"
-else
-  echo 'Docker Engine + Compose no encontrados / not found.'
-  echo 'https://docs.docker.com/engine/install/ubuntu/'
-  echo 'Se agregará el repositorio oficial Docker y se instalarán Engine y Compose. / The official Docker repository will be added and Engine and Compose installed.'
-  read -rp 'Instalar desde repositorio oficial Docker? / Install from official Docker repo? [y/N]: ' ans
-  [[ $ans == [yYsS] ]] || exit 1
-  apt-get update; apt-get install -y ca-certificates curl
-  install -m 0755 -d /etc/apt/keyrings
-  curl --fail --silent --show-error --location https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-  chmod a+r /etc/apt/keyrings/docker.asc
-  printf 'Types: deb\nURIs: https://download.docker.com/linux/ubuntu\nSuites: %s\nComponents: stable\nArchitectures: %s\nSigned-By: /etc/apt/keyrings/docker.asc\n' "$VERSION_CODENAME" "$(dpkg --print-architecture)" > /etc/apt/sources.list.d/docker.sources
-  apt-get update; apt-get install --no-remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+if [[ $need_docker == yes ]]; then
+  bash "$SRC/scripts/install-docker.sh" 9>&-
+  hash -r
 fi
-docker info >/dev/null
+type -P docker >/dev/null || { echo 'Docker no disponible / Docker unavailable'; exit 1; }
+# Never replace an existing Docker installation. Only offer its missing Compose plugin.
+bash "$SRC/scripts/ensure-compose.sh" 9>&-
+docker compose version >/dev/null || { echo 'Docker Compose no disponible / unavailable'; exit 1; }
+docker info >/dev/null || { echo 'Docker no responde / Docker daemon unavailable. Check: systemctl status docker'; exit 1; }
 if (( ! RESUME )); then
 existing_containers=$(docker ps -a --filter label=com.docker.compose.project=networld-vpn -q)
 existing_volumes=$(docker volume ls --filter label=com.docker.compose.project=networld-vpn -q)
