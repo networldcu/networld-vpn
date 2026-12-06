@@ -1,0 +1,48 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r panel/requirements.txt pytest httpx
+      - run: python -m pytest -q tests
+      - name: Exercise root-only tests in isolated hosted runner
+        if: ${{ !cancelled() && github.repository == 'networldcu/networld-vpn' && runner.environment == 'github-hosted' }}
+        run: |
+          sudo "$(command -v python)" -m pytest -q \
+            tests/test_beta073_r1.py::test_broker_invokes_only_password_script \
+            tests/test_beta074_r1.py::test_ca_export_preserves_previous_on_failure \
+            tests/test_beta074_r3.py::test_live_database_owner_identity \
+            tests/test_beta074_r3.py::test_live_database_owner_private_helper_path
+      - name: Shell syntax
+        if: ${{ !cancelled() }}
+        run: find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
+      - name: Synthetic pagination benchmark
+        if: ${{ !cancelled() }}
+        run: python tests/benchmark074.py
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash tests/compose-check.sh
+      - run: cp .env.example .env && docker compose config --quiet && docker compose build
+      - name: Real container smoke test
+        if: github.repository == 'networldcu/networld-vpn'
+        run: bash tests/docker-smoke.sh
+  browser:
+    if: github.repository == 'networldcu/networld-vpn'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r panel/requirements.txt pytest httpx playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python -m pytest -q tests/browser-r2.py

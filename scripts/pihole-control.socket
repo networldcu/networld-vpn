@@ -1,0 +1,12 @@
+[Unit]
+Description=NETWORLD VPN password-only Pi-hole control socket
+[Socket]
+ListenStream=/var/lib/networld-vpn/pihole-control/control.sock
+SocketUser=root
+SocketGroup=10001
+SocketMode=0660
+Accept=yes
+MaxConnections=1
+RemoveOnStop=yes
+[Install]
+WantedBy=sockets.target

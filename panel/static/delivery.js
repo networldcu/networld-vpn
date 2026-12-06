@@ -1,0 +1,1 @@
+const value=location.hash.slice(1);if(/^[A-Za-z0-9_-]{43}$/.test(value)){document.getElementById('delivery-token').value=value;history.replaceState(null,'',location.pathname)}

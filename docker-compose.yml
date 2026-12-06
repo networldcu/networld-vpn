@@ -1,0 +1,85 @@
+name: networld-vpn
+services:
+  agent:
+    image: ${NWV_AGENT_IMAGE:-networld-vpn-agent:latest}
+    pull_policy: never
+    build: ./agent
+    restart: unless-stopped
+    stop_grace_period: 35s
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, CHOWN, SETGID]
+    security_opt: [no-new-privileges:true]
+    sysctls:
+      net.ipv4.ip_forward: '1'
+    environment:
+      VPN_NETWORK: ${VPN_NETWORK:?required}
+      VPN_PORT: ${VPN_PORT:?required}
+    ports:
+      - '${VPN_PORT}:${VPN_PORT}/udp'
+    volumes:
+      - agent-data:/data
+      - agent-socket:/run/nwv
+    networks: {vpn-egress: {}}
+    healthcheck:
+      test: ['CMD', 'wg', 'show', 'wg0', 'public-key']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+  panel:
+    image: ${NWV_PANEL_IMAGE:-networld-vpn-panel:latest}
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: panel/Dockerfile
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      VPN_NETWORK: ${VPN_NETWORK:?required}
+      VPN_ENDPOINT: ${VPN_ENDPOINT:?required}
+      VPN_PORT: ${VPN_PORT:?required}
+      PANEL_DOMAIN: ${PANEL_DOMAIN:?required}
+      VPN_DNS: ${VPN_DNS:-1.1.1.1}
+      DEFAULT_LANG: ${DEFAULT_LANG:-es}
+      NWV_HOST_ZONE: ${NWV_HOST_ZONE:-UTC}
+      TLS_PROXY: ${NWV_TLS_MODE:-${COMPOSE_PROFILES:-external}}
+      PANEL_HTTPS_PORT: ${PANEL_HTTPS_PORT:-443}
+    volumes:
+      - panel-data:/data
+      - agent-socket:/run/nwv:ro
+      - /var/lib/networld-vpn/exports:/exports:ro
+    networks: [web]
+    healthcheck:
+      test: ['CMD','python','-c','import os,urllib.request; r=urllib.request.Request("http://127.0.0.1:8080/login",headers={"Host":os.environ["PANEL_DOMAIN"]}); assert urllib.request.urlopen(r,timeout=3).status==200']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      agent:
+        condition: service_healthy
+  caddy:
+    image: ${NWV_CADDY_IMAGE:-networld-vpn-caddy:latest}
+    build: ./caddy
+    pull_policy: never
+    restart: unless-stopped
+    profiles: [caddy]
+    environment:
+      PANEL_DOMAIN: ${PANEL_DOMAIN:?required}
+      PANEL_ALLOWED_CIDRS: ${PANEL_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
+      PANEL_PORTAL_ALLOWED_CIDRS: ${PANEL_PORTAL_ALLOWED_CIDRS:-127.0.0.1/32 ::1/128}
+    ports: ['80:80/tcp', '443:443/tcp']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+    depends_on: [panel]
+networks:
+  web:
+  vpn-egress:
+volumes:
+  agent-data:
+  agent-socket:
+  panel-data:
+  caddy-data:
+  caddy-config:

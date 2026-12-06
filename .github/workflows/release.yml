@@ -1,0 +1,293 @@
+name: Publish beta or stable release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing unpublished tag at this main commit (leave empty for full preflight)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.release_tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.repository == 'networldcu/networld-vpn'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      version: ${{ steps.source.outputs.version }}
+      tag: ${{ steps.source.outputs.tag }}
+      publish: ${{ steps.source.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate source and release authorization
+        id: source
+        env:
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?$ ]]
+          tag=v$version
+          commit=$(git rev-parse HEAD)
+          publish=false
+          if [[ $GITHUB_EVENT_NAME == push ]]; then
+            [[ $GITHUB_REF == "refs/tags/$tag" ]]; publish=true
+          elif [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            [[ $GITHUB_REF == refs/heads/main ]]
+            if [[ -n $REQUESTED_TAG ]]; then [[ $REQUESTED_TAG == "$tag" ]]; publish=true; fi
+          else exit 1; fi
+          if [[ $publish == true ]]; then
+            [[ $(git rev-parse "refs/tags/$tag^{commit}") == "$commit" ]]
+            if gh release view "$tag" --json isDraft --jq .isDraft > /tmp/nwv-release-state; then
+              [[ $(cat /tmp/nwv-release-state) == true ]] || { echo 'Release already public; refusing replacement'; exit 1; }
+            fi
+          fi
+          python -c 'import json,pathlib; m=json.load(open("upgrade-compatibility.json")); assert m["target"]==pathlib.Path("VERSION").read_text().strip()'
+          printf 'commit=%s\nversion=%s\ntag=%s\npublish=%s\n' "$commit" "$version" "$tag" "$publish" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Validate source and dependencies
+        run: |
+          python -m pip install -r panel/requirements.txt pytest httpx pip-audit
+          python -m pytest -q tests
+          find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
+          pip-audit -r panel/requirements.txt -f json -o pip-audit.json
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: release-python-audit
+          path: pip-audit.json
+          overwrite: true
+  build-audit:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [agent, panel, caddy, pihole]
+    env:
+      SERVICE: ${{ matrix.service }}
+      COMMIT: ${{ needs.prepare.outputs.commit }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        id: build
+        with:
+          context: ${{ matrix.service == 'panel' && '.' || format('./{0}', matrix.service) }}
+          file: ./${{ matrix.service }}/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          pull: true
+          no-cache: true
+          tags: ghcr.io/networldcu/networld-vpn-${{ matrix.service }}:candidate-${{ github.run_id }}-${{ github.run_attempt }}
+          labels: org.opencontainers.image.source=https://github.com/networldcu/networld-vpn
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }},ignore-error=true
+      - name: Resolve immutable platform manifests
+        id: manifests
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          python3 scripts/release-candidate.py record "$SERVICE" "$DIGEST" "$COMMIT" "$VERSION" "$GITHUB_RUN_ID" candidate.json >> "$GITHUB_OUTPUT"
+      - name: Smoke test and validate Caddy configurations
+        env:
+          REF: ${{ steps.manifests.outputs.amd64 }}
+        run: |
+          set -euo pipefail
+          docker pull "$REF"
+          case "$SERVICE" in
+            agent) docker run --rm --network none --entrypoint python "$REF" -c 'import sqlite3,socket,ssl; import ledger,quota,telemetry';;
+            panel) docker run --rm --network none --entrypoint python "$REF" -c 'import fastapi,starlette,uvicorn,jinja2,cryptography,PIL,sqlite3';;
+            caddy) docker run --rm -i --network none --entrypoint /bin/sh "$REF" -s < caddy/verify-packages.sh; NWV_TEST_CADDY_IMAGE="$REF" bash tests/compose-check.sh;;
+            pihole) docker run --rm -i --network none --entrypoint /bin/sh "$REF" -s < pihole/verify-packages.sh;;
+          esac
+      - name: Verify Pi-hole arm64 packages
+        if: matrix.service == 'pihole'
+        env:
+          REF: ${{ steps.manifests.outputs.arm64 }}
+        run: docker run --rm -i --platform linux/arm64 --network none --entrypoint /bin/sh "$REF" -s < pihole/verify-packages.sh
+      - name: Verify Caddy arm64 packages
+        if: matrix.service == 'caddy'
+        env:
+          REF: ${{ steps.manifests.outputs.arm64 }}
+        run: docker run --rm -i --platform linux/arm64 --network none --entrypoint /bin/sh "$REF" -s < caddy/verify-packages.sh
+      - name: Scan final amd64
+        id: scan_amd64
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.amd64 }}
+          format: json
+          output: final-${{ matrix.service }}-amd64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final amd64 policy
+        id: gate_amd64
+        if: steps.scan_amd64.outcome == 'success'
+        continue-on-error: true
+        run: python3 scripts/security-gate.py "final-$SERVICE-amd64.json" "$SERVICE" amd64 "policy-$SERVICE-amd64.json"
+      - name: Generate SBOM amd64
+        id: sbom_amd64
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.amd64 }}
+          format: cyclonedx
+          output: sbom-${{ matrix.service }}-amd64.json
+          scanners: vuln
+          exit-code: '0'
+      - name: Scan final arm64
+        id: scan_arm64
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.arm64 }}
+          format: json
+          output: final-${{ matrix.service }}-arm64.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          scanners: vuln
+          exit-code: '0'
+      - name: Check final arm64 policy
+        id: gate_arm64
+        if: steps.scan_arm64.outcome == 'success'
+        continue-on-error: true
+        run: python3 scripts/security-gate.py "final-$SERVICE-arm64.json" "$SERVICE" arm64 "policy-$SERVICE-arm64.json"
+      - name: Generate SBOM arm64
+        id: sbom_arm64
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ steps.manifests.outputs.arm64 }}
+          format: cyclonedx
+          output: sbom-${{ matrix.service }}-arm64.json
+          scanners: vuln
+          exit-code: '0'
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: audit-${{ matrix.service }}
+          path: |
+            candidate.json
+            final-*.json
+            policy-*.json
+            sbom-*.json
+          overwrite: true
+          if-no-files-found: error
+      - name: Require all final audits and SBOMs
+        if: ${{ !(steps.scan_amd64.outcome == 'success' && steps.gate_amd64.outcome == 'success' && steps.sbom_amd64.outcome == 'success' && steps.scan_arm64.outcome == 'success' && steps.gate_arm64.outcome == 'success' && steps.sbom_arm64.outcome == 'success') }}
+        run: |
+          echo "::error::$SERVICE: final scan, policy or SBOM failed; download audit-$SERVICE."
+          exit 1
+  publish:
+    needs: [prepare, build-audit]
+    name: Validate distribution and publish if authorized
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      packages: write
+    env:
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      COMMIT: ${{ needs.prepare.outputs.commit }}
+      PUBLISH: ${{ needs.prepare.outputs.publish }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: audit-*
+          path: reports
+      - uses: actions/download-artifact@v6
+        with:
+          name: release-python-audit
+          path: reports/python
+      - name: Validate source and all final evidence again
+        run: |
+          set -euo pipefail
+          [[ $(git rev-parse HEAD) == "$COMMIT" && $(cat VERSION) == "$VERSION" ]]
+          if [[ $PUBLISH == true ]]; then [[ $(git rev-parse "refs/tags/$RELEASE_TAG^{commit}") == "$COMMIT" ]]; fi
+          python3 scripts/release-candidate.py validate reports "$COMMIT" "$VERSION" "$GITHUB_RUN_ID" release-images.json
+          python3 -c 'import json; r=json.load(open("reports/python/pip-audit.json")); assert r["dependencies"] and all(not x.get("vulns") and not x.get("skip_reason") for x in r["dependencies"])'
+      - name: Verify anonymous registry access before promotion
+        run: |
+          set -euo pipefail
+          cfg=$(mktemp -d); trap 'rm -rf "$cfg"' EXIT
+          refs=$(python3 -c 'import json; print("\n".join(json.load(open("release-images.json"))["images"].values()))')
+          while IFS= read -r ref; do
+            docker --config "$cfg" pull "$ref" >/dev/null || { echo "::error::Anonymous pull failed for $ref; check GHCR package visibility"; exit 1; }
+          done <<< "$refs"
+      - name: Package immutable image references
+        run: |
+          set -euo pipefail
+          name=networld-vpn-$VERSION
+          work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+          mkdir "$work/$name"
+          git archive HEAD | tar -x -C "$work/$name"
+          cp release-images.json "$work/$name/"
+          (cd "$work" && zip -qr "$GITHUB_WORKSPACE/$name.zip" "$name")
+          sha256sum "$name.zip" > "$name.zip.sha256"
+          sha256sum -c "$name.zip.sha256"
+          cp "$name.zip.sha256" "$name-SHA256.txt"
+          unzip -tq "$name.zip"
+          cp bootstrap.sh "$name.bootstrap.sh"
+          cp security/beta-exceptions.json reports/
+          zip -qr "$name.security-report.zip" reports
+      - name: Promote audited images to release tags
+        if: needs.prepare.outputs.publish == 'true'
+        run: bash scripts/release-promote.sh release-images.json "$RELEASE_TAG"
+      - name: Publish release automatically
+        if: needs.prepare.outputs.publish == 'true'
+        run: |
+          set -euo pipefail
+          name=networld-vpn-$VERSION
+          args=()
+          if [[ $VERSION == *-beta.* || $VERSION == *-rc.* ]]; then args+=(--prerelease); fi
+          cp CHANGELOG.md /tmp/nwv-release-notes.md
+          printf '\nSecurity: read the attached security report. No claim of absence of all vulnerabilities.\n' >> /tmp/nwv-release-notes.md
+          printf '\nNWV_UPGRADE_COMPATIBILITY: %s\n' "$(python3 -c 'import json; print(json.dumps(json.load(open("upgrade-compatibility.json")),separators=(",",":")))')" >> /tmp/nwv-release-notes.md
+          if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > /tmp/nwv-release-state; then
+            [[ $(cat /tmp/nwv-release-state) == true ]] || { echo 'Release already public; refusing replacement'; exit 1; }
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft "${args[@]}" --title "NETWORLD VPN $RELEASE_TAG" --notes-file /tmp/nwv-release-notes.md
+          fi
+          gh release upload "$RELEASE_TAG" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" "$name-SHA256.txt" --clobber
+          gh release edit "$RELEASE_TAG" --draft=false "${args[@]}"

@@ -1,0 +1,10 @@
+**
+!VERSION
+!REVISION
+!panel/
+!panel/*.py
+!panel/requirements.txt
+!panel/templates/
+!panel/templates/**
+!panel/static/
+!panel/static/**

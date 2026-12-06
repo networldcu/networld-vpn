@@ -1,0 +1,9 @@
+services:
+  caddy:
+    ports: !override
+      - '${PANEL_HTTPS_PORT:-8443}:443/tcp'
+    volumes:
+      - ./Caddyfile.local:/etc/caddy/Caddyfile:ro
+  panel:
+    volumes:
+      - ./tls-trust:/tls-trust:ro
