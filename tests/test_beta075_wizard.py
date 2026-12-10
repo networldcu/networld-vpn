@@ -118,4 +118,4 @@ def test_versions_and_upgrade_manifest():
     assert app.VERSION==v
     assert 'NWV_VERSION=$(cat "$SRC/VERSION")' in (ROOT/'install.sh').read_text()
     m=json.loads((ROOT/'upgrade-compatibility.json').read_text())
-    assert m['target']==v and '0.7.0-beta.4' in m['sources'] and m['revision_transitions']=={} and '0.7.0-beta.5' in m['sources']
+    assert m['target']==v and '0.7.0-beta.4' in m['sources'] and m['revision_transitions']=={'R2':['R1']} and '0.7.0-beta.5' in m['sources']

@@ -11,6 +11,7 @@ case $1 in
     flock -n 8 || { echo "Maintenance running"; exit 1; }
     [[ -z ${DOCKER_HOST:-} && $(docker context show) == default ]] || { echo "Local default Docker context required"; exit 1; }
     grep -qE '^NWV_TLS_MODE=(local|manual)$' .env || { echo 'Supported: private CA or managed DNS-01'; exit 1; }
+    /usr/bin/python3 -I scripts/normalize-host-code.py /opt/networld-vpn
     install -d -m 0700 -o root -g root /var/lib/networld-vpn/acme
     install -d -m 0750 -o root -g 10001 /var/lib/networld-vpn/exports
     if [[ ! -s /var/lib/networld-vpn/acme/email ]]; then
@@ -27,6 +28,7 @@ case $1 in
       chmod 600 /var/lib/networld-vpn/acme/email
     fi
     [[ -x /usr/bin/certbot && -x /usr/bin/dig ]] || { echo "APT certbot and dig required"; exit 1; }
+    /usr/bin/python3 -I scripts/certificate-control.py preflight
     for unit in networld-vpn-certificate-control.socket networld-vpn-certificate-control@.service networld-vpn-certificate.service; do
       install -m 0644 "scripts/$unit" "/etc/systemd/system/$unit"
     done

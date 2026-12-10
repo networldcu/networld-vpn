@@ -1,5 +1,12 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.8 · R2
+
+- Normalize deployed host script ownership and permissions at install, resume, upgrade and certificate-control enable; retain fail-closed controller validation.
+- Automatic read-only DNS-01 status updates, challenge countdown, clearer bilingual feedback and DNS instructions; do not discard entered passwords or TOTP.
+- Retry invalid or mismatched encrypted backup passphrases without altering the encryption format.
+- Support R1 → R2 revision upgrade with the existing security gates and rollback protections.
+
 ## 0.7.0-beta.8 · R1
 
 - DNS-01 manual for alternate HTTPS ports, with public TXT verification and explicit fallback to the private CA.

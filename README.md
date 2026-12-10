@@ -8,7 +8,7 @@ Panel libre y autohospedado para administrar WireGuard. Instálalo en tu propio 
 
 ## Instalación rápida
 
-**Versión pública: 0.7.0-beta.8 · R1 (beta).** Ubuntu 24.04 LTS recomendado; el instalador también admite 26.04 LTS. Necesitas acceso administrativo, conexión a Internet, un dominio apuntando al servidor y el puerto UDP de WireGuard accesible. Si ya tienes NETWORLD VPN, consulta [Actualización](docs/ACTUALIZACION.md) en vez de reinstalar.
+**Versión pública: 0.7.0-beta.8 · R2 (beta).** Ubuntu 24.04 LTS recomendado; el instalador también admite 26.04 LTS. Necesitas acceso administrativo, conexión a Internet, un dominio apuntando al servidor y el puerto UDP de WireGuard accesible. Si ya tienes NETWORLD VPN, consulta [Actualización](docs/ACTUALIZACION.md) en vez de reinstalar.
 
 ```bash
 curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.8/networld-vpn-0.7.0-beta.8.bootstrap.sh -o networld-vpn-install.sh &&

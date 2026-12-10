@@ -1,6 +1,6 @@
 # NETWORLD VPN — installation
 
-Self-hosted WireGuard management. Public release: 0.7.0-beta.8 R1 (beta). Ubuntu 24.04 LTS recommended; installer also accepts 26.04 LTS. Requires administrative SSH, Internet access, a reachable domain/endpoint and suitable UDP and HTTPS ports. No Docker preinstallation is required. If Docker is absent, the installer asks whether to install Engine, Compose, Buildx and required dependencies automatically; declining cancels installation. Existing Docker installations are preserved. Pi-hole additionally requires Docker >=28, Compose >=2.33.1, Buildx and Trivy.
+Self-hosted WireGuard management. Public release: 0.7.0-beta.8 R2 (beta). Ubuntu 24.04 LTS recommended; installer also accepts 26.04 LTS. Requires administrative SSH, Internet access, a reachable domain/endpoint and suitable UDP and HTTPS ports. No Docker preinstallation is required. If Docker is absent, the installer asks whether to install Engine, Compose, Buildx and required dependencies automatically; declining cancels installation. Existing Docker installations are preserved. Pi-hole additionally requires Docker >=28, Compose >=2.33.1, Buildx and Trivy.
 
 If `curl` is missing, install it first with `sudo apt-get update && sudo apt-get install -y curl`.
 

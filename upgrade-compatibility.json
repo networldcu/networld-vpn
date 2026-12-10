@@ -18,5 +18,9 @@
     "0.7.0-beta.6",
     "0.7.0-beta.7"
   ],
-  "revision_transitions": {}
+  "revision_transitions": {
+    "R2": [
+      "R1"
+    ]
+  }
 }

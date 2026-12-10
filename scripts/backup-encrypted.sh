@@ -2,6 +2,7 @@
 # Root-only cold backup, encrypted with GnuPG (AES256 + integrity protection).
 set -Eeuo pipefail
 umask 077
+set +x
 [[ $EUID == 0 ]] || { echo 'Run as root'; exit 1; }
 cd /opt/networld-vpn
 command -v gpg >/dev/null || { echo 'Install gnupg first'; exit 1; }
@@ -12,10 +13,14 @@ install -d -m 0700 -o root -g root "$BASE"
 install -d -m 0750 -o root -g 10001 "$EXPORT"
 exec 9>"$BASE/backup.lock"; flock -n 9 || { echo 'Backup already running'; exit 1; }
 if [[ ${1:-} == --configure ]]; then
-  [[ ! -e $KEY ]] || { echo 'Passphrase already configured; keep it to decrypt existing archives'; exit 1; }
-  read -rsp 'Backup passphrase (min. 20 characters): ' p; echo
-  read -rsp 'Confirm: ' q; echo
-  [[ ${#p} -ge 20 && $p == "$q" ]] || exit 1
+  [[ ! -e $KEY && ! -L $KEY ]] || { echo 'Passphrase already configured; keep it to decrypt existing archives'; exit 1; }
+  while true; do
+    IFS= read -rsp 'Contraseña de respaldo (mín. 20 caracteres) / Backup passphrase (min. 20 characters): ' p || { echo; exit 1; }; echo
+    if [[ ${#p} -lt 20 ]]; then echo 'Contraseña demasiado corta / Passphrase too short' >&2; unset p; continue; fi
+    IFS= read -rsp 'Confirmar / Confirm: ' q || { echo; exit 1; }; echo
+    if [[ $p != "$q" ]]; then echo 'Las contraseñas no coinciden / Passphrases do not match' >&2; unset p q; continue; fi
+    break
+  done
   printf '%s\n' "$p" > "$KEY"; unset p q
   echo 'Store passphrase separately from server. Never publish it.'; exit 0
 fi

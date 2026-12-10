@@ -92,6 +92,7 @@ unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME
 modprobe wireguard || { echo 'Kernel WireGuard unavailable'; exit 1; }
 install -d -m 0700 "$DEST"
 cp -a "$SRC"/. "$DEST"/
+python3 "$SRC/scripts/normalize-host-code.py" "$DEST"
 cd "$DEST"
 cat > .env <<ENV
 PANEL_DOMAIN=$PANEL_DOMAIN
@@ -139,6 +140,7 @@ else
   echo 'Resume the pending phase with saved settings. Users and keys are retained. Pending service deployment may restart services.'
   read -rp 'Para continuar / To continue, type RESUME: ' answer
   [[ $answer == RESUME ]] || exit 1
+  python3 "$DEST/scripts/normalize-host-code.py" "$DEST"
   if [[ $PHASE == core ]]; then
     ! grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env || { echo 'Unexpected addon state; inspect manually'; exit 1; }
     collect_admin_password
