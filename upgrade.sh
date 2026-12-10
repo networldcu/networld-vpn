@@ -28,6 +28,10 @@ fi
 printf 'Upgrade path: %s -> %s (additive SQLite migrations)\n' "$OLD" "$NEW"
 [[ ! -e $SRC/.env && ! -e $SRC/.install-pending ]] || { echo 'Kit must not contain .env'; exit 1; }
 cd "$DEST"
+# A host ACME worker must not execute across a code switch.
+if systemctl is-active --quiet networld-vpn-certificate-control.socket || systemctl is-active --quiet networld-vpn-certificate.service; then
+  echo 'Finish ACME requests and disable certificate control before upgrade: bash scripts/certificates.sh disable' >&2; exit 1
+fi
 # Preserve only a known, core-complete, Pi-hole-not-yet-installed recovery state.
 pending=0
 if [[ -e .install-pending || -L .install-pending ]]; then
@@ -112,6 +116,7 @@ printf '%s\n' "$NEW" > "$BACKUP/target-version"
 if ((revision)); then printf '%s\n' "$newrev" > "$BACKUP/target-revision"; printf '%s\n' "$oldrev" > "$BACKUP/source-revision"; fi
 docker pull alpine:3.22
 cp -a "$SRC"/. "$STAGE"/
+python3 "$SRC/scripts/normalize-host-code.py" "$STAGE"
 cp -p .env "$STAGE/.env"
 if ((pending)); then cp -p .install-pending "$STAGE/.install-pending"; fi
 if ((addon)); then

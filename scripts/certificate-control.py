@@ -18,7 +18,7 @@ ACME = 'https://acme-v02.api.letsencrypt.org/directory'
 
 def trusted(p):
     s=p.lstat()
-    if s.st_uid!=0 or s.st_mode & 0o022 or stat.S_ISLNK(s.st_mode): raise ValueError('Untrusted host path')
+    if s.st_uid!=0 or s.st_mode & 0o022 or stat.S_ISLNK(s.st_mode): raise ValueError(f'Untrusted host path: {p}')
     return s
 
 def run(*args, timeout=25, check=True, **kw):
@@ -106,7 +106,8 @@ def hook():
     token=os.environ.get('CERTBOT_VALIDATION','')
     if os.environ.get('CERTBOT_DOMAIN','').lower()!=domain or not TOKEN.fullmatch(token) or not JOB.fullmatch(job) or state.get('phase')!='starting': raise ValueError('Unexpected challenge')
     name='_acme-challenge.'+domain
-    publish('waiting',job,name=name,value=token,started=started)
+    expires=int(time.time())+900
+    publish('waiting',job,name=name,value=token,started=started,expires=expires)
     deadline=time.monotonic()+900
     while time.monotonic()<deadline:
         signal=read_json(SIGNAL)
@@ -117,9 +118,9 @@ def hook():
             if signal.get('op')=='check':
                 if dns_ready(name,token):
                     publish('validating',job,started=started); return
-                publish('dns_not_ready',job,name=name,value=token,started=started)
+                publish('dns_not_ready',job,name=name,value=token,started=started,expires=expires)
         time.sleep(2)
-    publish('failed',job,started=started)
+    publish('failed',job,started=started,reason='dns_timeout')
     raise TimeoutError('DNS challenge expired')
 
 def volume_path():
@@ -216,7 +217,7 @@ def worker():
         deploy(expected,pem,identity)
         publish('success',job,started=started)
     except (OSError,ValueError,TypeError,subprocess.SubprocessError):
-        if read_json(STATE).get('phase')!='cancelled': publish('failed',job,started=started)
+        if read_json(STATE).get('phase') not in ('cancelled','failed'): publish('failed',job,started=started,reason='acme_or_tls')
         print('Manual ACME failed; inspect root-only logs and current HTTPS',file=sys.stderr)
         raise
     finally: SIGNAL.unlink(missing_ok=True)
@@ -224,13 +225,18 @@ def worker():
 def broker():
     with socket.socket(fileno=0) as conn:
         conn.settimeout(5)
+        reason='busy_or_stale'
         try:
             _,uid,_=struct.unpack('3i',conn.getsockopt(socket.SOL_SOCKET,socket.SO_PEERCRED,struct.calcsize('3i')))
             if uid!=10001: raise PermissionError('Unexpected client')
             with conn.makefile('rb') as f: op,job=parse(f.readline(257))
             ok=request(op,job)
-        except (OSError,ValueError,TypeError,subprocess.SubprocessError): ok=False
-        try: conn.sendall(json.dumps({'ok':ok}).encode()+b'\n')
+        except (OSError,ValueError,TypeError,subprocess.SubprocessError) as exc:
+            # Diagnostics remain in root-owned journal; never echo exceptions to the panel.
+            print('Certificate request rejected:', type(exc).__name__, str(exc) if isinstance(exc,ValueError) and str(exc).startswith('Untrusted host path:') else '', file=sys.stderr)
+            reason='host_permissions' if isinstance(exc,ValueError) and str(exc).startswith('Untrusted host path:') else 'host_error'
+            ok=False
+        try: conn.sendall(json.dumps({'ok':ok,**({} if ok else {'reason':reason})}).encode()+b'\n')
         except OSError: pass
 
 def interactive():
@@ -257,6 +263,10 @@ if __name__=='__main__':
         if os.geteuid()!=0: raise PermissionError('Root required')
         cmd=sys.argv[1:]
         if cmd==['broker']: broker()
+        elif cmd==['preflight']:
+            settings()
+            trusted(ROOT/'scripts/certificate-control.py')
+            print('Certificate controller host paths verified')
         elif cmd==['worker']:
             def terminate(signum,frame): raise InterruptedError('Worker stopped')
             signal.signal(signal.SIGTERM,terminate)
@@ -270,4 +280,4 @@ if __name__=='__main__':
         elif cmd==['issue']: sys.exit(interactive())
         else: raise ValueError('Invalid operation')
     except (OSError,ValueError,TypeError,subprocess.SubprocessError,KeyboardInterrupt,EOFError) as e:
-        print('Certificate operation failed:',type(e).__name__,file=sys.stderr); sys.exit(1)
+        print('Certificate operation failed:',type(e).__name__,str(e) if isinstance(e,ValueError) and str(e).startswith('Untrusted host path:') else '',file=sys.stderr); sys.exit(1)

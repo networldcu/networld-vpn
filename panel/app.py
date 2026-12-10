@@ -856,7 +856,7 @@ async def server(req:Request):
     status=certificate_status()
     with m.db() as c: totp_enabled=bool(account.get(c)['totp'])
     # After a successful migration the panel itself need not restart.
-    if proxy=='local' and status.get('phase')=='success' and cert.get('ok') and "let's encrypt" in cert.get('issuer','').lower(): proxy='manual'
+    if proxy=='local' and cert.get('ok') and "let's encrypt" in cert.get('issuer','').lower(): proxy='manual'
     return render(req,'server.html',cert=cert,metrics=monitor.metrics(),human=human,domain=DOMAIN,endpoint=m.ENDPOINT,port=m.PORT,network=str(m.NETWORK),dns=m.DNS,proxy=proxy,https_port=os.getenv('PANEL_HTTPS_PORT','443'),acme=status,acme_ready=certificate_control_ready() and proxy in ('local','manual'),totp_enabled=totp_enabled,message=req.session.pop('message',''))
 
 CERT_SOCKET=Path('/exports/certificate.sock')
@@ -873,13 +873,24 @@ def certificate_status():
     if status['phase'] in ('waiting','dns_not_ready'):
         if r.get('name')!='_acme-challenge.'+DOMAIN.lower() or not isinstance(r.get('value'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',r['value']): return {}
         status.update(name=r['name'],value=r['value'])
+        if type(r.get('expires')) is int and r['updated']<=r['expires']<=r['updated']+900: status['expires']=r['expires']
+    if r.get('reason') in ('dns_timeout','acme_or_tls'): status['reason']=r['reason']
     return status
 
 def certificate_request(op,job):
     with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
         conn.settimeout(8); conn.connect(str(CERT_SOCKET))
         conn.sendall(json.dumps({'op':op,**({'job':job} if op!='start' else {})}).encode()+b'\n')
-        with conn.makefile('rb') as f: return json.loads(f.readline(1024))=={'ok':True}
+        with conn.makefile('rb') as f: reply=json.loads(f.readline(1024))
+        if reply=={'ok':True}: return True
+        if isinstance(reply,dict) and reply.get('ok') is False and reply.get('reason') in ('busy_or_stale','host_permissions','host_error'): return reply['reason']
+        return False
+
+@app.get('/server/certificate/status')
+async def server_certificate_status(req:Request):
+    require(req)
+    state=certificate_status()
+    return {**{k:state[k] for k in ('phase','job','expires') if k in state},'now':int(time.time()),'ready':certificate_control_ready()}
 
 @app.post('/server/certificate')
 async def server_certificate(req:Request):
@@ -889,11 +900,15 @@ async def server_certificate(req:Request):
     with m.db() as c:
         if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
             account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/server')
-    try: ok=await asyncio.to_thread(certificate_request,op,job)
-    except (OSError,ValueError,RuntimeError): ok=False
+    try: result=await asyncio.to_thread(certificate_request,op,job)
+    except (OSError,ValueError,RuntimeError): result='unavailable'
+    ok=result is True
     with m.db() as c: audit(c,'certificate_'+op+('_requested' if ok else '_rejected'))
-    if ok: flash(req,'Solicitud enviada. Actualiza el estado en unos segundos.','Request submitted. Refresh status in a few seconds.')
-    else: flash(req,'Solicitud no aceptada. Comprueba el estado o revisa la consola.','Request not accepted. Check status or inspect the host console.')
+    if ok: flash(req,'Solicitud enviada. El estado se actualiza automáticamente.','Request submitted. Status refreshes automatically.')
+    elif result=='host_permissions': flash(req,'Permisos del controlador incorrectos. Ejecuta certificates.sh enable desde SSH como root.','Incorrect controller permissions. Run certificates.sh enable as root over SSH.')
+    elif result=='busy_or_stale': flash(req,'Hay otra solicitud activa, el desafío ha cambiado o aún no han pasado 60 segundos. Comprueba el estado.','Another request is active, the challenge changed, or the 60-second cooldown has not elapsed. Check status.')
+    elif result=='unavailable': flash(req,'No se pudo comunicar con el controlador. Comprueba el socket desde SSH.','Could not contact the controller. Check the socket over SSH.')
+    else: flash(req,'Solicitud no aceptada. Revisa journalctl -u networld-vpn-certificate* desde SSH.','Request rejected. Inspect journalctl -u networld-vpn-certificate* over SSH.')
     return redirect('/server')
 
 def host_zone():

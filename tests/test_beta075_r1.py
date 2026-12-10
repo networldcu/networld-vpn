@@ -50,7 +50,7 @@ def test_state_and_scope_guards():
     un=(ROOT/'scripts/uninstall.sh').read_text()
     assert 'REMOVE-NETWORLD-VPN' in un and 'label=com.docker.compose.project=networld-vpn' in un
     assert 'system prune' not in un
-    assert json.loads((ROOT/'upgrade-compatibility.json').read_text())['revision_transitions']=={}
+    assert json.loads((ROOT/'upgrade-compatibility.json').read_text())['revision_transitions']=={'R2':['R1']}
 
 def audit_fixture(tmp_path, fail_gate=False, fail_always=False):
     scripts=tmp_path/'scripts'; scripts.mkdir(); bin=tmp_path/'bin'; bin.mkdir()
@@ -90,6 +90,7 @@ def installer_fixture(tmp_path, addon='yes'):
     fakeos=tmp_path/'os-release'; fakeos.write_text('ID=ubuntu\nVERSION_ID=24.04\n')
     s=(ROOT/'install.sh').read_text().replace('DEST=/opt/networld-vpn',f'DEST={dest}').replace('. /etc/os-release',f'. {fakeos}').replace('[[ $EUID == 0 ]]','true').replace('== 0:600',f'== {os.getuid()}:600').replace('/run/lock/networld-vpn-install.lock',str(tmp_path/'install.lock')).replace('install -d -m 0750 -o root -g 10001 /var/lib/networld-vpn/exports',f'install -d -m 0750 {tmp_path}/exports')
     (src/'install.sh').write_text(s); (src/'VERSION').write_text('0.7.0-beta.5\n'); (src/'REVISION').write_text('R1\n'); (src/'docker-compose.yml').write_text('mock')
+    (scripts/'normalize-host-code.py').write_text('import sys; print("normalize host code fixture")')
     (scripts/'install-credentials.sh').write_text((ROOT/'scripts/install-credentials.sh').read_text())
     (scripts/'install-wizard.sh').write_text('''collect_install_settings() {
 PANEL_DOMAIN=vpn.example.org; VPN_ENDPOINT=$PANEL_DOMAIN; VPN_PORT=51820; VPN_NETWORK=10.66.66.0/24; VPN_DNS=1.1.1.1; DEFAULT_LANG=es; PANEL_LOCAL_PORT=18080; PANEL_HTTPS_PORT=8443; PROXY=local; PANEL_ALLOWED_CIDRS='0.0.0.0/0 ::/0'; INSTALL_PIHOLE='''+addon+'''; PIHOLE_PRIVATE=no; PIHOLE_CONTROL=no;

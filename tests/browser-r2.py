@@ -58,3 +58,27 @@ def test_password_form_browser(client,monkeypatch):
             page.locator('#pihole-password-show').click();assert a.get_attribute('type')=='text'
             page.locator('#pihole-password-generate').click();assert a.input_value()==b.input_value() and len(a.input_value())==24
         finally:browser.close()
+
+
+def test_certificate_polling_preserves_password_and_updates_status(client,monkeypatch):
+    from test_certificate_manual import JOB, VALUE, DOMAIN
+    monkeypatch.setenv('TLS_PROXY','local');login(client)
+    now=int(time.time());state={'phase':'waiting','job':JOB,'updated':now,'name':'_acme-challenge.'+DOMAIN,'value':VALUE,'expires':now+900}
+    with patch.object(app,'certificate_control_ready',return_value=True),patch.object(app,'certificate_status',return_value=state),patch.object(app.monitor,'certificate',return_value={'ok':False}):
+        html=client.get('/server').text
+    with sync_playwright() as playwright:
+        browser=playwright.chromium.launch(headless=True,executable_path=os.getenv('NWV_TEST_CHROMIUM') or None)
+        try:
+            page=browser.new_page(viewport={'width':390,'height':844})
+            page.set_content(html,wait_until='domcontentloaded')
+            page.add_style_tag(content=(ROOT/'panel/static/style.css').read_text())
+            page.evaluate("""state=>{window.testState=state;window.fetch=async()=>({ok:true,json:async()=>({...window.testState,now:Math.floor(Date.now()/1000)})});}""",{'phase':'waiting','job':JOB,'expires':now+900,'ready':True})
+            page.add_script_tag(content=(ROOT/'panel/static/certificate-live.js').read_text())
+            page.wait_for_function("document.getElementById('certificate-countdown').textContent.includes(':')")
+            password=page.locator('form[action="/server/certificate"] input[name="current"]');password.fill('example-test-password')
+            page.evaluate("window.testState.phase='success'")
+            page.wait_for_function("document.getElementById('certificate-live-notice').textContent.length > 0",timeout=10000)
+            assert password.input_value()=='example-test-password' and page.locator('#certificate-live').get_attribute('data-phase')=='waiting'
+            assert page.locator('a[href="/server"]').filter(has_text='Actualizar estado').is_visible()
+            assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 2')
+        finally:browser.close()

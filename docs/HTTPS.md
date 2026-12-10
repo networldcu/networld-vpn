@@ -42,7 +42,7 @@ Después de actualizar a una versión compatible, sin reinstalar:
 sudo bash /opt/networld-vpn/scripts/certificates.sh enable
 ```
 
-El comando habilita un socket Unix restringido a solicitudes DNS-01. Los datos de la cuenta ACME se guardan en `/var/lib/networld-vpn/acme` (root-only); guarda una copia privada adicional si necesitas conservar la cuenta ACME al migrar de host. El panel no recibe credenciales, claves privadas ni acceso a Docker. En **Servidor VPN → Let's Encrypt · DNS-01 manual**, solicita emitir/renovar, autentícate con la contraseña actual y TOTP si está habilitado, actualiza el estado, copia el TXT y pulsa comprobar. También puedes emitir desde SSH:
+El comando habilita un socket Unix restringido a solicitudes DNS-01. Los datos de la cuenta ACME se guardan en `/var/lib/networld-vpn/acme` (root-only); guarda una copia privada adicional si necesitas conservar la cuenta ACME al migrar de host. El panel no recibe credenciales, claves privadas ni acceso a Docker. En **Servidor VPN → Let's Encrypt · DNS-01 manual**, solicita emitir/renovar, autentícate con la contraseña actual y TOTP si está habilitado, espera la actualización automática del estado, copia el TXT y pulsa comprobar. También puedes emitir desde SSH:
 
 ```bash
 sudo bash /opt/networld-vpn/scripts/certificates.sh issue
@@ -57,3 +57,5 @@ sudo bash /opt/networld-vpn/scripts/certificates.sh disable
 ```
 
 Esto desactiva el socket y detiene una solicitud en curso, pero no elimina el certificado activo. No se cambia el modo HTTPS automáticamente. Antes de actualizar o revertir, desactiva el control si estaba habilitado y vuelve a habilitarlo solo en una versión que lo soporte. Si Caddy no se recupera después de un fallo, revisa `docker compose logs caddy` y `journalctl -u networld-vpn-certificate.service` desde SSH. Los registros privados de Certbot están bajo `/var/lib/networld-vpn/acme/logs`. No publiques claves ni esos registros completos.
+
+R2 comprueba y normaliza los permisos del código del anfitrión al instalar, actualizar o habilitar el controlador. El plazo del TXT (15 minutos) se muestra en el panel; si expira, inicia una nueva solicitud. Si estás escribiendo la contraseña o el TOTP, no se recarga la página automáticamente. Los detalles de errores de rutas se registran en el journal del anfitrión; no se exponen claves ni credenciales.

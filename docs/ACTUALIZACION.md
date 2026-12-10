@@ -13,6 +13,10 @@ sudo bash networld-vpn-upgrade.sh 0.7.0-beta.8 upgrade
 
 Confirma `PROCEED` y `UPGRADE` cuando se soliciten. Hay una interrupción temporal. Guarda la ruta de respaldo que imprime el actualizador. Si falla, no repitas a ciegas ni borres volúmenes.
 
+## Revisiones de una misma versión (laboratorio)
+
+La revisión R2 admite R1 de 0.7.0-beta.8 mediante `bash upgrade.sh --revision` desde el ZIP de distribución de R2, que debe incluir su propio manifiesto auditado. No uses el manifiesto de R1. Sigue las mismas precauciones y verificaciones del apartado anterior. Antes del cambio termina cualquier solicitud ACME y deshabilita su socket; tras verificar, vuelve a habilitarlo si estaba activo. El certificado instalado no se elimina al desactivar el controlador. No se fuerza una nueva emisión.
+
 ## Verificar
 
 ```bash
