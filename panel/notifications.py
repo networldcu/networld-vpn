@@ -1,5 +1,5 @@
 """Deduplicated administrative alerts. No traffic content or secrets in messages."""
-import json, time, smtplib, ssl, re
+import json, time, smtplib, ssl, re, os
 from email.message import EmailMessage
 import model as m
 import account
@@ -57,7 +57,15 @@ def observe(agent,cert,backup=None,dns=None,pihole_cert=None):
             if agent is not None:
                 q=agent.get('policies',{}).get(pid,{})
                 current['quota_warning:'+pid]=('quota_warning',name,bool((any(q.get(k,0)>0 and used*100>=q[k]*warning for k,used in [('up',q.get('used_up',0)),('down',q.get('used_down',0)),('total',q.get('used_up',0)+q.get('used_down',0))]) if 'used_up' in q and 'used_down' in q else q.get('warning')) and not q.get('blocked'))); current['quota_blocked:'+pid]=('quota_blocked',name,bool(q.get('blocked')))
-        if cert is not None: current['certificate:0']=('certificate','HTTPS',not cert.get('ok') or cert.get('days',0)<=14)
+        manual=bool(cert and cert.get('ok') and (os.getenv('TLS_PROXY')=='manual' or (os.getenv('TLS_PROXY')=='local' and "let's encrypt" in cert.get('issuer','').lower())))
+        if cert is not None: current['certificate:0']=('certificate','HTTPS',not cert.get('ok') or (not manual and cert.get('days',0)<=14))
+        if manual:
+            days=cert.get('days',0); threshold=max(15,int(cert.get('lifetime_days',90)/3))
+            for key,limit in ((1,threshold),(2,15),(3,7),(4,3),(5,2),(6,1)):
+                # Do not duplicate 15-day notification when one third is already 15.
+                current['certificate_manual:'+str(key)]=('certificate',f'HTTPS DNS-01: {limit} d',days<=limit and (key!=2 or threshold!=15))
+        elif cert is not None and cert.get('ok'):
+            c.execute("DELETE FROM notice_state WHERE key LIKE 'certificate_manual:%'")
         if pihole_cert is not None: current['pihole_certificate:0']=('pihole_certificate','Pi-hole HTTPS',not pihole_cert.get('ok') or pihole_cert.get('days',0)<=30)
         if dns is not None: current['pihole_dns:0']=('pihole_dns','Pi-hole UDP/TCP',not dns)
         if backup is not None: current['backup_failed:0']=('backup_failed','Backup',backup.get('status')=='failed')
@@ -66,7 +74,7 @@ def observe(agent,cert,backup=None,dns=None,pihole_cert=None):
             if active and (not old or not old[0]):
                 emit(c,kind,subject)
                 if kind not in ('quota_blocked',):
-                    pid=int(key.split(':')[-1]) or None
+                    pid=None if key.startswith('certificate_manual:') else int(key.split(':')[-1]) or None
                     c.execute('INSERT INTO audit(action,peer_id,peer_name,actor) VALUES(?,?,?,?)',('alert_'+kind,pid,subject if pid else '', 'system'))
             if kind=='agent_down' and old and old[0] and not active:
                 c.execute("INSERT INTO audit(action,actor) VALUES('alert_agent_down_clear','system')")

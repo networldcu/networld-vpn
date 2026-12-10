@@ -1,0 +1,22 @@
+{
+    auto_https disable_redirects
+    skip_install_trust
+}
+https://{$PANEL_DOMAIN}:443 {
+    tls /data/nwv-manual.pem /data/nwv-manual.pem
+    @allowed remote_ip {$PANEL_ALLOWED_CIDRS:0.0.0.0/0 ::/0}
+    @portal {
+        path /portal /portal/login /portal/logout /portal/language /static/mark.svg /static/style.css /static/mark.png /static/favicon.ico /static/portal-live.js /delivery /static/delivery.js
+        remote_ip {$PANEL_PORTAL_ALLOWED_CIDRS:127.0.0.1/32 ::1/128}
+    }
+    handle @portal {
+        reverse_proxy panel:8080
+    }
+    handle @allowed {
+        reverse_proxy panel:8080
+    }
+    handle {
+        respond "Forbidden" 403
+    }
+    header -Server
+}

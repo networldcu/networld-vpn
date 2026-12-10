@@ -105,6 +105,7 @@ PANEL_HTTPS_PORT=$PANEL_HTTPS_PORT
 NWV_TLS_MODE=$PROXY
 PANEL_ALLOWED_CIDRS=$PANEL_ALLOWED_CIDRS
 ENV
+if [[ ${MANUAL_ACME:-no} == yes ]]; then echo NWV_ACME_REQUESTED=yes >> .env; fi
 if [[ $PROXY == external ]]; then
   echo COMPOSE_FILE=docker-compose.yml:compose.external.yml >> .env
 else
@@ -130,7 +131,7 @@ else
   [[ ${#state[@]} == 4 ]] || exit 1
   PHASE=${state[0]}; INSTALL_PIHOLE=${state[1]}; PIHOLE_PRIVATE=${state[2]}; PIHOLE_CONTROL=${state[3]}
   for flag in "$INSTALL_PIHOLE" "$PIHOLE_PRIVATE" "$PIHOLE_CONTROL"; do [[ $flag == yes || $flag == no ]] || exit 1; done
-  case $PHASE in core|addon|private|first-admin|control|complete) ;; *) echo 'Invalid recovery state'; exit 1;; esac
+  case $PHASE in core|certificate|addon|private|first-admin|control|complete) ;; *) echo 'Invalid recovery state'; exit 1;; esac
   for name in PANEL_DOMAIN VPN_ENDPOINT VPN_PORT VPN_NETWORK PANEL_LOCAL_PORT PANEL_HTTPS_PORT NWV_TLS_MODE; do load_setting "$name"; done
   PROXY=$NWV_TLS_MODE
   echo "Reanudar fase / Resume phase: $PHASE. No existing data will be deleted."
@@ -153,6 +154,19 @@ if [[ $PHASE == core ]]; then
   docker compose up -d --wait
   if [[ $PROXY == local ]]; then bash scripts/export-ca.sh 9>&-; fi
   docker compose ps
+  if grep -qx 'NWV_ACME_REQUESTED=yes' .env; then write_state certificate; else write_state addon; fi
+fi
+if [[ $PHASE == certificate ]]; then
+  # A local CA keeps HTTPS usable during manual validation. Never stop another service.
+  if grep -qx 'NWV_TLS_MODE=manual' .env; then
+    echo 'Certificate already activated / Certificado ya activado.'
+  elif ! { bash scripts/certificates.sh enable 9>&- && bash scripts/certificates.sh issue 9>&-; }; then
+    echo 'DNS-01 no completado; se conserva la CA privada. / DNS-01 incomplete; private CA retained.'
+    read -rp 'LOCAL = continuar con CA privada / continue with private CA; cualquier otra respuesta = pausar / otherwise pause: ' answer
+    [[ $answer == LOCAL ]] || exit 1
+  fi
+  sed -i '/^NWV_ACME_REQUESTED=yes$/d' .env
+  PROXY=$(sed -n 's/^NWV_TLS_MODE=//p' .env)
   write_state addon
 fi
 URL="https://$PANEL_DOMAIN"; [[ $PANEL_HTTPS_PORT == 443 ]] || URL+=":$PANEL_HTTPS_PORT"

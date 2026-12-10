@@ -14,8 +14,8 @@ No necesitas cuenta de GitHub, token, compilar imágenes ni preparar manifiestos
 En el servidor, ejecuta (si falta `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`):
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.7/networld-vpn-0.7.0-beta.7.bootstrap.sh -o networld-vpn-install.sh &&
-sudo bash networld-vpn-install.sh 0.7.0-beta.7 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.8/networld-vpn-0.7.0-beta.8.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.8 install
 ```
 
 El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.
@@ -32,10 +32,10 @@ Si Docker no existe, responde `s` a la pregunta de instalación automática. Se 
 | Red VPN | Una subred IPv4 sin conflictos; por ejemplo `10.66.66.0/24` |
 | Puerto UDP | `51820` o un puerto libre |
 | Pi-hole | Sí para filtrado DNS; no para DNS externo |
-| HTTPS | `caddy` si 80/443 están libres; `local`, `custom` o `external` si corresponde |
+| HTTPS | `caddy` automático por defecto si 80/443 están libres; si alguno está ocupado, `manual` (TXT) o `local` (CA privada) |
 | Contraseña | Una contraseña administrativa fuerte, mínimo 14 caracteres; confirmar |
 
-Revisa el resumen y confirma `INSTALL`. Si seleccionaste Pi-hole, completa sus parámetros y las confirmaciones de activación `ENABLE`, HTTPS privado `HTTPS` y control de contraseña `CONTROL` según las opciones elegidas. Consulta [Pi-hole](PIHOLE.md). No desactives las auditorías si aparece un bloqueo.
+Revisa el resumen y confirma `INSTALL`. Si seleccionaste DNS-01 manual, completa el registro TXT público y la comprobación del certificado según [HTTPS](HTTPS.md). Si seleccionaste Pi-hole, completa sus parámetros y las confirmaciones de activación `ENABLE`, HTTPS privado `HTTPS` y control de contraseña `CONTROL` según las opciones elegidas. Consulta [Pi-hole](PIHOLE.md). No desactives las auditorías si aparece un bloqueo.
 
 ## 4. Primer acceso
 

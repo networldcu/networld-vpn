@@ -1,5 +1,11 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.8 · R1
+
+- DNS-01 manual for alternate HTTPS ports, with public TXT verification and explicit fallback to the private CA.
+- Restricted host certificate controller, password/2FA-protected panel requests and certificate warnings.
+- Preserve existing Caddy ACME, imported certificates, external proxy and Pi-hole configuration; certificate changes never restart WireGuard.
+
 ## 0.7.0-beta.7 · R1
 
 Corrección del asistente de instalación y de la documentación pública. Sin cambios funcionales en el panel o el portal.
