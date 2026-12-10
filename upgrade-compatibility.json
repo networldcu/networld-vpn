@@ -1,5 +1,5 @@
 {
-  "target": "0.7.0-beta.7",
+  "target": "0.7.0-beta.8",
   "sources": [
     "0.4.0-beta.1",
     "0.5.0-beta.1",
@@ -15,7 +15,8 @@
     "0.7.0-beta.3",
     "0.7.0-beta.4",
     "0.7.0-beta.5",
-    "0.7.0-beta.6"
+    "0.7.0-beta.6",
+    "0.7.0-beta.7"
   ],
   "revision_transitions": {}
 }

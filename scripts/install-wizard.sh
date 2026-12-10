@@ -73,23 +73,30 @@ choose_dns() {
 }
 ask_https() {
   local occupied default mode version
-  PANEL_LOCAL_PORT=18080; PANEL_HTTPS_PORT=443; CERT_FILE=; KEY_FILE=; CA_FILE=
+  PANEL_LOCAL_PORT=18080; PANEL_HTTPS_PORT=443; CERT_FILE=; KEY_FILE=; CA_FILE=; MANUAL_ACME=no
   # Default panel access policy remains authenticated HTTPS; optional CIDRs are documented separately.
   PANEL_ALLOWED_CIDRS='0.0.0.0/0 ::/0'
   while :; do
-    PANEL_LOCAL_PORT=18080; PANEL_HTTPS_PORT=443; CERT_FILE=; KEY_FILE=; CA_FILE=
+    PANEL_LOCAL_PORT=18080; PANEL_HTTPS_PORT=443; CERT_FILE=; KEY_FILE=; CA_FILE=; MANUAL_ACME=no
     occupied=$(wizard_check acme) || return 1
     default=caddy
     echo 'HTTPS / TLS:'
     if [[ -n $occupied ]]; then
       default=local
       echo "TCP $occupied ocupado(s) / occupied. No se detendrán servicios / Existing services untouched."
-    else echo '1. Caddy público / public ACME (80/443) [caddy]'; fi
-    echo '2. Caddy con puerto alternativo y CA privada / alternate port, private CA [local]'
-    echo '3. Caddy con certificado propio / own PEM [custom]'
-    echo '4. Proxy HTTPS existente / existing HTTPS proxy [external]'
+      echo '1. Let’s Encrypt: validación TXT manual / manual DNS-01 [manual]'
+      echo '2. Certificado local (CA privada) / private CA [local]'
+    else
+      echo '1. Caddy público / public ACME (80/443) [caddy]'
+      echo '2. Certificado local (CA privada) / private CA [local]'
+      echo '3. Caddy con certificado propio / own PEM [custom]'
+      echo '4. Proxy HTTPS existente / existing HTTPS proxy [external]'
+      echo '5. Let’s Encrypt: validación TXT manual / manual DNS-01 [manual]'
+    fi
     read -rp "Método / Mode [$default]: " mode || return 1
-    case "${mode:-$default}" in 1|caddy) PROXY=caddy;; 2|local) PROXY=local;; 3|custom) PROXY=custom;; 4|external) PROXY=external;; *) echo 'Invalid mode'; continue;; esac
+    if [[ $mode == 1 && -n $occupied ]]; then mode=manual; fi
+    case "${mode:-$default}" in 1|caddy) PROXY=caddy;; 2|local) PROXY=local;; 5|manual) PROXY=local; MANUAL_ACME=yes;; 3|custom) PROXY=custom;; 4|external) PROXY=external;; *) echo 'Invalid mode'; continue;; esac
+    if [[ -n $occupied && ( $mode == 3 || $mode == 4 ) ]]; then echo 'Invalid option'; continue; fi
     if [[ $PROXY == caddy && -n $occupied ]]; then echo 'Caddy ACME requiere 80/443 libres / requires free ports; choose another mode.'; continue; fi
     if [[ $PROXY == local || $PROXY == custom ]]; then
       version=$(docker compose version --short) || return 1
@@ -113,14 +120,16 @@ ask_https() {
   done
 }
 collect_install_settings() {
-  local answer panel_url
+  local answer panel_url display_mode
   ask_identity; ask_network; choose_dns; ask_https
   while :; do
     export PANEL_DOMAIN VPN_ENDPOINT VPN_PORT VPN_NETWORK VPN_DNS DEFAULT_LANG PROXY PANEL_LOCAL_PORT PANEL_HTTPS_PORT PANEL_ALLOWED_CIDRS
     panel_url="https://$PANEL_DOMAIN"; [[ $PANEL_HTTPS_PORT == 443 ]] || panel_url+=":$PANEL_HTTPS_PORT"
+    display_mode=$PROXY; [[ ${MANUAL_ACME:-no} != yes ]] || display_mode=manual
     echo '=== RESUMEN / SUMMARY ==='
-    printf 'Panel: %s (%s)\nWireGuard: %s:%s UDP\nVPN: %s\nDNS: %s | Pi-hole: %s | private HTTPS: %s | password control: %s\nLanguage: %s\n' "$panel_url" "$PROXY" "$VPN_ENDPOINT" "$VPN_PORT" "$VPN_NETWORK" "$VPN_DNS" "$INSTALL_PIHOLE" "$PIHOLE_PRIVATE" "$PIHOLE_CONTROL" "$DEFAULT_LANG"
+    printf 'Panel: %s (%s)\nWireGuard: %s:%s UDP\nVPN: %s\nDNS: %s | Pi-hole: %s | private HTTPS: %s | password control: %s\nLanguage: %s\n' "$panel_url" "$display_mode" "$VPN_ENDPOINT" "$VPN_PORT" "$VPN_NETWORK" "$VPN_DNS" "$INSTALL_PIHOLE" "$PIHOLE_PRIVATE" "$PIHOLE_CONTROL" "$DEFAULT_LANG"
     if [[ $PROXY == external ]]; then printf 'Proxy backend: 127.0.0.1:%s (Host intact)\n' "$PANEL_LOCAL_PORT"; fi
+    if [[ ${MANUAL_ACME:-no} == yes ]]; then echo "Let’s Encrypt DNS-01 manual: requiere crear TXT y renovar manualmente / TXT and manual renewal required."; fi
     if [[ $PROXY == local ]]; then echo 'CA privada / Private CA: import verified public root on admin devices.'; fi
     echo 'Panel: HTTPS + autenticación / authentication; configure optional CIDR restrictions separately.'
     echo 'No se modificarán otros proyectos Docker. Revise las rutas y el firewall del proveedor. / No changes to other Docker projects. Review remote routes and provider firewall.'

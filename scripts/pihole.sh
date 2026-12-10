@@ -65,7 +65,7 @@ PYUP
     echo 'The image has passed the audit. VPN settings will be updated. Services may briefly restart; existing users, keys and data are retained.'
     read -rp 'Activar Pi-hole / Enable Pi-hole: type ENABLE: ' ans; [[ $ans == ENABLE ]] || exit 1
     base=$(sed -n 's/^COMPOSE_FILE=//p' .env); base=${base:-docker-compose.yml}
-    [[ $base == docker-compose.yml || $base == docker-compose.yml:compose.local.yml || $base == docker-compose.yml:compose.custom.yml || $base == docker-compose.yml:compose.external.yml ]] || exit 1
+    [[ $base == docker-compose.yml || $base == docker-compose.yml:compose.local.yml || $base == docker-compose.yml:compose.manual.yml || $base == docker-compose.yml:compose.custom.yml || $base == docker-compose.yml:compose.external.yml ]] || exit 1
     saved=$(mktemp /root/nwv-pihole-env-XXXXXXXX); cp -p .env "$saved"
     password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
     tmp=$(mktemp .env-pihole-XXXXXXXX)

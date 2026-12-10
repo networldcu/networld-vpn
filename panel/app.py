@@ -852,7 +852,49 @@ async def statistics_csv(req:Request,period:str='7',start:str='',end:str='',peer
 async def server(req:Request):
     require(req)
     cert=await asyncio.to_thread(monitor.certificate,DOMAIN)
-    return render(req,'server.html',cert=cert,metrics=monitor.metrics(),human=human,domain=DOMAIN,endpoint=m.ENDPOINT,port=m.PORT,network=str(m.NETWORK),dns=m.DNS,proxy=os.getenv('TLS_PROXY','external'),https_port=os.getenv('PANEL_HTTPS_PORT','443'))
+    proxy=os.getenv('TLS_PROXY','external')
+    status=certificate_status()
+    with m.db() as c: totp_enabled=bool(account.get(c)['totp'])
+    # After a successful migration the panel itself need not restart.
+    if proxy=='local' and status.get('phase')=='success' and cert.get('ok') and "let's encrypt" in cert.get('issuer','').lower(): proxy='manual'
+    return render(req,'server.html',cert=cert,metrics=monitor.metrics(),human=human,domain=DOMAIN,endpoint=m.ENDPOINT,port=m.PORT,network=str(m.NETWORK),dns=m.DNS,proxy=proxy,https_port=os.getenv('PANEL_HTTPS_PORT','443'),acme=status,acme_ready=certificate_control_ready() and proxy in ('local','manual'),totp_enabled=totp_enabled,message=req.session.pop('message',''))
+
+CERT_SOCKET=Path('/exports/certificate.sock')
+
+def certificate_control_ready():
+    try: return CERT_SOCKET.is_socket() and not CERT_SOCKET.is_symlink() and os.access(CERT_SOCKET,os.W_OK)
+    except OSError: return False
+
+def certificate_status():
+    r=monitor.read_export('certificate-status.json')
+    if not isinstance(r,dict) or r.get('phase') not in ('starting','waiting','dns_not_ready','validating','applying','success','failed','cancelled') or not isinstance(r.get('job'),str) or not re.fullmatch(r'[a-f0-9]{32}',r['job']) or type(r.get('updated')) is not int: return {}
+    status={k:r[k] for k in ('phase','job','updated')}
+    if status['phase'] in ('starting','waiting','dns_not_ready','validating','applying') and time.time()-status['updated']>1600: status['phase']='failed'
+    if status['phase'] in ('waiting','dns_not_ready'):
+        if r.get('name')!='_acme-challenge.'+DOMAIN.lower() or not isinstance(r.get('value'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{43}',r['value']): return {}
+        status.update(name=r['name'],value=r['value'])
+    return status
+
+def certificate_request(op,job):
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+        conn.settimeout(8); conn.connect(str(CERT_SOCKET))
+        conn.sendall(json.dumps({'op':op,**({'job':job} if op!='start' else {})}).encode()+b'\n')
+        with conn.makefile('rb') as f: return json.loads(f.readline(1024))=={'ok':True}
+
+@app.post('/server/certificate')
+async def server_certificate(req:Request):
+    require(req); f=await checked(req); op=str(f.get('op','')); job=str(f.get('job',''))
+    if op not in ('start','check','cancel') or (op!='start' and not re.fullmatch(r'[a-f0-9]{32}',job)) or not certificate_control_ready() or os.getenv('TLS_PROXY','external') not in ('local','manual'):
+        raise HTTPException(400,'Invalid certificate operation')
+    with m.db() as c:
+        if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
+            account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/server')
+    try: ok=await asyncio.to_thread(certificate_request,op,job)
+    except (OSError,ValueError,RuntimeError): ok=False
+    with m.db() as c: audit(c,'certificate_'+op+('_requested' if ok else '_rejected'))
+    if ok: flash(req,'Solicitud enviada. Actualiza el estado en unos segundos.','Request submitted. Refresh status in a few seconds.')
+    else: flash(req,'Solicitud no aceptada. Comprueba el estado o revisa la consola.','Request not accepted. Check status or inspect the host console.')
+    return redirect('/server')
 
 def host_zone():
     value=os.getenv('NWV_HOST_ZONE','UTC')

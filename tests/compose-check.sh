@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
 cp .env.example "$work/env"
 # Use explicit flags so the developer .env cannot change the mode.
-for mode in caddy local custom external; do
+for mode in caddy local custom manual external; do
   args=(-f docker-compose.yml --env-file "$work/env")
   [[ $mode == caddy ]] || args+=(-f "compose.$mode.yml")
   if [[ $mode == external ]]; then profile=; else profile=caddy; fi
@@ -21,7 +21,7 @@ else:
     assert not s['panel'].get('ports')
     if mode!='caddy':
         assert len([v for v in s['caddy']['volumes'] if v['target']=='/etc/caddy/Caddyfile'])==1
-        assert any(v['target']=='/tls-trust' and v['read_only'] for v in s['panel']['volumes'])
+        if mode!='manual': assert any(v['target']=='/tls-trust' and v['read_only'] for v in s['panel']['volumes'])
         assert not any(v['target']=='/certs' for v in s['panel']['volumes'])
 PY
 done
@@ -31,10 +31,11 @@ image=${NWV_TEST_CADDY_IMAGE:-networld-vpn-caddy:latest}
 if [[ -z ${NWV_TEST_CADDY_IMAGE:-} ]]; then
   docker build --pull -t "$image" ./caddy
 fi
-for file in Caddyfile Caddyfile.local Caddyfile.custom; do
-  docker run --rm --network none -e PANEL_DOMAIN=vpn.example.org -e 'PANEL_ALLOWED_CIDRS=0.0.0.0/0 ::/0' -v "$PWD/$file:/etc/caddy/Caddyfile:ro" -v "$work/certs:/certs:ro" "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+cat "$work/certs/fullchain.pem" "$work/certs/key.pem" > "$work/certs/nwv-manual.pem"
+for file in Caddyfile Caddyfile.local Caddyfile.custom Caddyfile.manual; do
+  docker run --rm --network none -e PANEL_DOMAIN=vpn.example.org -e 'PANEL_ALLOWED_CIDRS=0.0.0.0/0 ::/0' -v "$PWD/$file:/etc/caddy/Caddyfile:ro" -v "$work/certs:/certs:ro" -v "$work/certs/nwv-manual.pem:/data/nwv-manual.pem:ro" "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 done
-for mode in caddy local custom external; do
+for mode in caddy local custom manual external; do
   args=(-f docker-compose.yml --env-file "$work/env")
   [[ $mode == caddy ]] || args+=(-f "compose.$mode.yml")
   args+=(-f compose.pihole.yml)

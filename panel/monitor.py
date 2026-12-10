@@ -17,7 +17,7 @@ def metrics():
 def certificate(domain):
     ctx=ssl.create_default_context()
     mode=os.getenv('TLS_PROXY','external')
-    target='caddy' if mode in ('caddy','local','custom') else domain
+    target='caddy' if mode in ('caddy','local','custom','manual') else domain
     try:
         port=443 if target=='caddy' else int(os.getenv('PANEL_HTTPS_PORT','443'))
         ca=Path('/tls-trust/root.crt')
@@ -25,7 +25,7 @@ def certificate(domain):
         with socket.create_connection((target,port),timeout=4) as conn:
             with ctx.wrap_socket(conn,server_hostname=domain) as tls:
                 cert=tls.getpeercert()
-                return {'ok':True,'issuer':', '.join(v for part in cert['issuer'] for k,v in part if k in ('organizationName','commonName')),'start':cert['notBefore'],'end':cert['notAfter'],'days':int((ssl.cert_time_to_seconds(cert['notAfter'])-time.time())//86400),'tls':tls.version(),'target':target}
+                return {'ok':True,'issuer':', '.join(v for part in cert['issuer'] for k,v in part if k in ('organizationName','commonName')),'start':cert['notBefore'],'end':cert['notAfter'],'days':int((ssl.cert_time_to_seconds(cert['notAfter'])-time.time())//86400),'lifetime_days':(ssl.cert_time_to_seconds(cert['notAfter'])-ssl.cert_time_to_seconds(cert['notBefore']))/86400,'tls':tls.version(),'target':target}
     except (OSError,ValueError): return {'ok':False,'target':target}
 
 # Only a fixed schema of aggregate fields crosses from host export to the panel.

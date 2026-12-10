@@ -1,0 +1,14 @@
+[Unit]
+Description=NETWORLD VPN restricted manual certificate request
+[Service]
+Type=exec
+ExecStart=/usr/bin/python3 -I /opt/networld-vpn/scripts/certificate-control.py broker
+User=root
+Group=root
+UMask=0077
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=40
+NoNewPrivileges=yes
+PrivateTmp=yes

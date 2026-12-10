@@ -1,5 +1,11 @@
 """Bilingual event metadata, stable codes for CSV and filters."""
 LABELS={
+ 'certificate_start_requested':('security','info','Emisión/renovación TLS solicitada','TLS issue/renewal requested'),
+ 'certificate_start_rejected':('security','warning','Emisión/renovación TLS no aceptada','TLS issue/renewal rejected'),
+ 'certificate_check_requested':('security','info','Validación TXT solicitada','TXT validation requested'),
+ 'certificate_check_rejected':('security','warning','Validación TXT no aceptada','TXT validation rejected'),
+ 'certificate_cancel_requested':('security','info','Cancelación DNS-01 solicitada','DNS-01 cancellation requested'),
+ 'certificate_cancel_rejected':('security','warning','Cancelación DNS-01 no aceptada','DNS-01 cancellation rejected'),
  'pihole_access_change':('security','info','Permisos privados de Pi-hole modificados','Pi-hole private permissions changed'),
  'pihole_password_change':('security','info','Contraseña de Pi-hole modificada','Pi-hole password changed'),
  'pihole_password_unconfirmed':('security','warning','Cambio de contraseña de Pi-hole sin confirmar','Pi-hole password change unconfirmed'),
