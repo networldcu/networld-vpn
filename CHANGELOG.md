@@ -2,6 +2,8 @@
 
 ## 0.7.0-beta.10 · R1
 
+- Recarga explícita del DNS de Pi-hole tras guardar el registro privado, incluso si ya existe; también después de restaurar los registros en caso de fallo.
+
 - Aislamiento IPv4 de los peers: Internet público únicamente, bloqueo de redes privadas, destinos especiales, metadatos y direcciones de host/Docker inventariadas. Pi-hole conserva sus excepciones limitadas por servicio y autorización. Las ACL solo restringen; no permiten saltarse el aislamiento.
 - Recuperación interactiva de HTTPS automático con reintento, CA privada o TXT manual. Verificación local independiente de la ruta DNS pública.
 - Recuperación del HTTPS/DNS privado de Pi-hole sin perder su servicio DNS: reintentar, omitir HTTPS privado o pausar.

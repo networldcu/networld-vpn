@@ -37,6 +37,11 @@ def set_hosts(hosts):
     exec_pihole('pihole-FTL','--config','dns.hosts',json.dumps(hosts,ensure_ascii=False))
 
 
+def reload_dns():
+    # FTL persists dns.hosts before its running resolver necessarily sees it.
+    exec_pihole('pihole', 'reloaddns')
+
+
 def configure(domain,address):
     config = read_config()
     old = config['dns']['hosts']
@@ -44,6 +49,8 @@ def configure(domain,address):
     changed = new != old
     try:
         if changed: set_hosts(new)
+        # Reload even when the record already exists: the live cache may be stale.
+        reload_dns()
         # Query the actual FTL listener; require the exact single A answer.
         for _ in range(10):
             try:
@@ -55,7 +62,11 @@ def configure(domain,address):
     except Exception:
         if changed:
             try:
-                if read_config()['dns']['hosts'] == new: set_hosts(old)
+                if read_config()['dns']['hosts'] == new:
+                    set_hosts(old)
+                    reload_dns()
+                else:
+                    print('DNS recovery not confirmed; inspect Local DNS.',file=sys.stderr)
             except Exception: print('DNS recovery not confirmed; inspect Local DNS.',file=sys.stderr)
         raise
 
