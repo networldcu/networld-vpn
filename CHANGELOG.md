@@ -1,5 +1,11 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.9 · R1
+
+- Auditoría de vulnerabilidades y SBOM centralizadas en GitHub Actions para ambas arquitecturas antes de publicar.
+- Instalación, reanudación, activación y actualización de Pi-hole sin escáner local ni repositorio APT adicional. Se conservan los digests oficiales y la comprobación de versiones mínimas de paquetes.
+- Actualización compatible desde beta.8 R1/R2; sin cambios funcionales en WireGuard, panel, certificados o Pi-hole.
+
 ## 0.7.0-beta.8 · R2
 
 - Normalize deployed host script ownership and permissions at install, resume, upgrade and certificate-control enable; retain fail-closed controller validation.

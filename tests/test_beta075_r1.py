@@ -50,37 +50,7 @@ def test_state_and_scope_guards():
     un=(ROOT/'scripts/uninstall.sh').read_text()
     assert 'REMOVE-NETWORLD-VPN' in un and 'label=com.docker.compose.project=networld-vpn' in un
     assert 'system prune' not in un
-    assert json.loads((ROOT/'upgrade-compatibility.json').read_text())['revision_transitions']=={'R2':['R1']}
-
-def audit_fixture(tmp_path, fail_gate=False, fail_always=False):
-    scripts=tmp_path/'scripts'; scripts.mkdir(); bin=tmp_path/'bin'; bin.mkdir()
-    (scripts/'pihole-audit.sh').write_text((ROOT/'scripts/pihole-audit.sh').read_text())
-    ref='ghcr.io/networldcu/networld-vpn-pihole@sha256:'+'a'*64
-    (scripts/'pihole-manifests.py').write_text(f'print("amd64={ref}\\narm64={ref}")')
-    (scripts/'pihole-ref.py').write_text(f'print("{ref}")')
-    (scripts/'pihole-evidence.py').write_text('pass')
-    (scripts/'security-gate.py').write_text('import sys; sys.exit('+str(int(fail_gate))+')')
-    for name,body in {'sleep':'exit 0','trivy':'''n=$(cat "$COUNT" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "$COUNT"
-while [[ $# -gt 0 ]]; do if [[ $1 == --output ]]; then out=$2; shift; fi; shift; done
-if [[ $FAIL_ALWAYS == yes || $n == 1 ]]; then exit 1; fi
-printf '{}\\n' > "$out"'''}.items():
-        p=bin/name;p.write_text('#!/bin/bash\n'+body+'\n');p.chmod(0o755)
-    count=tmp_path/'count'; env={**os.environ,'PATH':str(bin)+':'+os.environ['PATH'],'COUNT':str(count),'FAIL_ALWAYS':'yes' if fail_always else 'no'}
-    r=subprocess.run(['bash',str(scripts/'pihole-audit.sh'),str(tmp_path/'report')],env=env,capture_output=True,text=True,timeout=20)
-    return r,int(count.read_text())
-
-def test_scan_retries_then_both_architectures(tmp_path):
-    r,n=audit_fixture(tmp_path)
-    assert r.returncode==0 and n==5 and 'Pi-hole image audit passed' in r.stdout
-
-def test_gate_failure_never_retried_or_bypassed(tmp_path):
-    r,n=audit_fixture(tmp_path,fail_gate=True)
-    assert r.returncode!=0 and n==2 and 'Pi-hole image audit passed' not in r.stdout
-
-def test_scanner_exhausted_fails_closed(tmp_path):
-    r,n=audit_fixture(tmp_path,fail_always=True)
-    assert r.returncode!=0 and n==3 and 'Pi-hole image audit passed' not in r.stdout
-
+    assert '0.7.0-beta.8' in json.loads((ROOT/'upgrade-compatibility.json').read_text())['sources']
 
 def installer_fixture(tmp_path, addon='yes'):
     # Redirect *only* the fixed host paths and root prerequisite of the tested copy.

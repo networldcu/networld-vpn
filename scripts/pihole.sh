@@ -28,7 +28,8 @@ PY
 import re,sys
 m=re.match(r'v?(\d+)\.(\d+)\.(\d+)',sys.argv[1]); assert m and int(m.group(1))>=28, 'Docker Engine >= 28 required for localhost port isolation; no automatic upgrade'
 PYVER
-    bash scripts/ensure-addon-deps.sh 8>&-
+    # Fail before prompting if the distribution has no pinned official Pi-hole image.
+    image=$(python3 scripts/pihole-ref.py)
     vpn=$(sed -n 's/^VPN_NETWORK=//p' .env)
     subnet=172.31.254.0/29
     port=$(python3 scripts/install-wizard.py suggest tcp 18081) || exit 1
@@ -52,17 +53,12 @@ PYUP
 ); then break; fi
       echo 'DNS ascendentes inválidos / Invalid upstream DNS.'
     done
-    echo 'Both architecture scans must pass. No new exceptions.'
-    audit_dir=$(mktemp -d /root/networld-pihole-audit-XXXXXXXX)
-    bash scripts/pihole-audit.sh "$audit_dir/reports" 8>&-
-    image=$(cat "$audit_dir/reports/image.txt")
-    [[ $(python3 scripts/pihole-ref.py) == "$image" ]] || { echo 'Manifest changed; no deployment'; exit 1; }
-    docker pull "$image"
-    docker run --rm -i --network none --entrypoint /bin/sh "$image" -s < pihole/verify-packages.sh 8>&-
+    echo 'Pi-hole: verificando imagen oficial / checking official image.'
+    bash scripts/pihole-prepare.sh "$image" 8>&-
     printf '\n=== Activación de Pi-hole / Pi-hole activation ===\n'
     printf 'Subred privada / Private subnet: %s\nPuerto local / Loopback admin port: %s\nDNS ascendentes / Upstream DNS: %s\n' "$subnet" "$port" "$upstream"
-    echo 'La imagen ya ha superado la auditoría. Se actualizará la configuración de la VPN. Los servicios podrían reiniciarse brevemente; se conservarán usuarios, claves y datos existentes.'
-    echo 'The image has passed the audit. VPN settings will be updated. Services may briefly restart; existing users, keys and data are retained.'
+    echo 'La imagen de la distribución oficial ha superado las comprobaciones locales. Se actualizará la configuración de la VPN. Los servicios podrían reiniciarse brevemente; se conservarán usuarios, claves y datos existentes.'
+    echo 'The official distribution image has passed the local checks. VPN settings will be updated. Services may briefly restart; existing users, keys and data are retained.'
     read -rp 'Activar Pi-hole / Enable Pi-hole: type ENABLE: ' ans; [[ $ans == ENABLE ]] || exit 1
     base=$(sed -n 's/^COMPOSE_FILE=//p' .env); base=${base:-docker-compose.yml}
     [[ $base == docker-compose.yml || $base == docker-compose.yml:compose.local.yml || $base == docker-compose.yml:compose.manual.yml || $base == docker-compose.yml:compose.custom.yml || $base == docker-compose.yml:compose.external.yml ]] || exit 1

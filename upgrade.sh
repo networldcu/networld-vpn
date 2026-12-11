@@ -52,7 +52,7 @@ addon=0
 if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then
   addon=1; volumes+=(pihole-data)
   [[ $(docker compose ps --status running -q pihole | wc -l) == 1 ]] || { echo 'Pi-hole must be running'; exit 1; }
-  # Preserve old image for recovery; select and audit the replacement before stopping services.
+  # Preserve old image for recovery; select the pinned replacement before stopping services.
   ref=$(sed -n 's/^NWV_PIHOLE_IMAGE=//p' .env)
   [[ $ref =~ ^ghcr\.io/networldcu/networld-vpn-pihole@sha256:[0-9a-f]{64}$ ]] || exit 1
   docker image inspect "$ref" >/dev/null
@@ -120,11 +120,8 @@ python3 "$SRC/scripts/normalize-host-code.py" "$STAGE"
 cp -p .env "$STAGE/.env"
 if ((pending)); then cp -p .install-pending "$STAGE/.install-pending"; fi
 if ((addon)); then
-  # Validate a fresh scan against the exact index; do not reuse an earlier approval.
-  (cd "$STAGE"; bash scripts/pihole-audit.sh "$BACKUP/audit-pihole" 8>&- 9>&-)
-  [[ $(cat "$BACKUP/audit-pihole/image.txt") == "$newref" ]] || exit 1
-  docker pull "$newref"
-  docker run --rm -i --network none --entrypoint /bin/sh "$newref" -s < "$STAGE/pihole/verify-packages.sh"
+  # Official CI audits both platforms; verify the pinned digest and package floors locally.
+  (cd "$STAGE"; bash scripts/pihole-prepare.sh "$newref" 8>&- 9>&-)
   sed -i '/^NWV_PIHOLE_IMAGE=/d' "$STAGE/.env"
   printf 'NWV_PIHOLE_IMAGE=%s\n' "$newref" >> "$STAGE/.env"
 fi

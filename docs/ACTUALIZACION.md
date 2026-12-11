@@ -1,21 +1,21 @@
 # Actualización y rollback
 
-Consulta la versión de destino y su compatibilidad en [Releases](https://github.com/networldcu/networld-vpn/releases) y `upgrade-compatibility.json` del ZIP oficial. No uses `install.sh` para actualizar. La versión 0.7.0-beta.8 admite los orígenes declarados en el [manifiesto de compatibilidad](../upgrade-compatibility.json); no todos los saltos han sido probados en cada plataforma.
+Consulta la versión de destino y su compatibilidad en [Releases](https://github.com/networldcu/networld-vpn/releases) y `upgrade-compatibility.json` del ZIP oficial. No uses `install.sh` para actualizar. La versión 0.7.0-beta.9 admite los orígenes declarados en el [manifiesto de compatibilidad](../upgrade-compatibility.json); no todos los saltos han sido probados en cada plataforma.
 
-## Actualizar a 0.7.0-beta.8
+## Actualizar a 0.7.0-beta.9
 
 Desde SSH directo, verifica snapshot y respaldo cifrado. Conserva el kit anterior, los certificados y configuración. Desactiva temporalmente el control Pi-hole si está habilitado (`bash /opt/networld-vpn/scripts/pihole.sh control-disable`) y pausa solo los temporizadores NETWORLD que utilizas. Conserva sus ajustes. Si habías habilitado DNS-01 manual en una versión compatible, termina cualquier solicitud y desactiva su control con `bash /opt/networld-vpn/scripts/certificates.sh disable`.
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.8/networld-vpn-0.7.0-beta.8.bootstrap.sh -o networld-vpn-upgrade.sh &&
-sudo bash networld-vpn-upgrade.sh 0.7.0-beta.8 upgrade
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.9/networld-vpn-0.7.0-beta.9.bootstrap.sh -o networld-vpn-upgrade.sh &&
+sudo bash networld-vpn-upgrade.sh 0.7.0-beta.9 upgrade
 ```
 
 Confirma `PROCEED` y `UPGRADE` cuando se soliciten. Hay una interrupción temporal. Guarda la ruta de respaldo que imprime el actualizador. Si falla, no repitas a ciegas ni borres volúmenes.
 
-## Revisiones de una misma versión (laboratorio)
+## Actualizar desde beta.8 R1/R2
 
-La revisión R2 admite R1 de 0.7.0-beta.8 mediante `bash upgrade.sh --revision` desde el ZIP de distribución de R2, que debe incluir su propio manifiesto auditado. No uses el manifiesto de R1. Sigue las mismas precauciones y verificaciones del apartado anterior. Antes del cambio termina cualquier solicitud ACME y deshabilita su socket; tras verificar, vuelve a habilitarlo si estaba activo. El certificado instalado no se elimina al desactivar el controlador. No se fuerza una nueva emisión.
+Usa la actualización normal indicada arriba, no `--revision`. Se conservan los certificados, volúmenes y ajustes existentes. La imagen de Pi-hole se comprueba por digest y versiones mínimas de paquetes, sin ejecutar un escáner en el servidor. Termina cualquier solicitud ACME y deshabilita su socket antes de actualizar; vuelve a habilitarlo tras verificar si estaba activo. No se fuerza otra emisión.
 
 ## Verificar
 
