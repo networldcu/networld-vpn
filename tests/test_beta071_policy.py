@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 from test_security067_r2 import G, POLICY, report, run
 
-BETA='0.7.0-beta.9'
+BETA='0.7.0-beta.10'
 
 @pytest.mark.parametrize('service',['panel','agent'])
 def test_reviewed_exceptions_for_current_beta(service):
@@ -15,7 +15,7 @@ def test_reviewed_exceptions_for_current_beta(service):
     r['Results'][0]['Vulnerabilities']=[dict(Severity='HIGH',VulnerabilityID=e['cve'],PkgName=e['package'],InstalledVersion=e['version'],Status=e['status'],DataSource={'ID':'debian'}) for e in POLICY['exceptions']]
     out=G.evaluate(r,POLICY,service,'amd64',BETA,dt.date(2026,12,11))
     assert not out['blocked'] and len(out['temporary_exceptions'])==47
-    for version in ('0.7.0-beta.2','0.7.0-beta.99','0.7.0-beta.8','0.6.0-beta.7'):
+    for version in ('0.7.0-beta.2','0.7.0-beta.9','0.7.0-beta.99','0.7.0-beta.8','0.6.0-beta.7'):
         assert len(G.evaluate(r,POLICY,service,'amd64',version,dt.date(2026,12,11))['blocked'])==47
     for version in ('0.7.1-beta.1','0.8.0-beta.1','0.7.0-rc.1','0.7.0','1.0.0'):
         assert len(G.evaluate(r,POLICY,service,'amd64',version,dt.date(2026,12,11))['blocked'])==47

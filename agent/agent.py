@@ -124,16 +124,46 @@ def enforce(sample=True):
     quota_snapshot=q
     return q
 
+# Internet-only egress. Even a broad peer ACL cannot grant access to these.
+# Pi-hole is the sole explicit exception, handled by the existing destination,
+# interface, original-destination, port and peer authorization rules first.
+EGRESS_DENY = tuple(ipaddress.IPv4Network(x) for x in (
+    '0.0.0.0/8','10.0.0.0/8','100.64.0.0/10','127.0.0.0/8',
+    '169.254.0.0/16','172.16.0.0/12','192.0.0.0/24','192.0.2.0/24',
+    '192.168.0.0/16','198.18.0.0/15','198.51.100.0/24','203.0.113.0/24',
+    '224.0.0.0/4','240.0.0.0/4','168.63.129.16/32'))
+
+
+def protected_destinations(default, connected):
+    raw=os.environ.get('NWV_PROTECTED_DESTINATIONS','')
+    supplied=raw.split(',') if raw else []
+    if len(supplied)>4096: raise ValueError('Too many protected destinations')
+    nets=set(EGRESS_DENY)
+    for cidr in supplied:
+        net=ipaddress.IPv4Network(cidr)
+        if net.prefixlen==0: raise ValueError('Invalid protected destination')
+        nets.add(net)
+    if default.get('gateway'):
+        nets.add(ipaddress.IPv4Network(default['gateway']+'/32'))
+    for route in connected:
+        if route.get('dst') and route['dst']!='default':
+            net=ipaddress.IPv4Network(route['dst'],strict=False)
+            if net.prefixlen==0: raise ValueError('Invalid connected route')
+            nets.add(net)
+    return tuple(ipaddress.collapse_addresses(nets))
+
+
 def configure_firewall():
     # Discover interfaces, rather than assuming Docker assigns eth0 to Internet.
     defaults=json.loads(run('ip','-j','route','show','default'))
     if len(defaults)!=1: raise RuntimeError('ambiguous default route')
     egress=defaults[0]['dev']
+    # Set policy before flushing, so an error cannot open forwarding.
+    run('iptables','-P','FORWARD','DROP')
     run('iptables','-F','FORWARD')
     run('iptables','-F','INPUT')
     run('iptables','-t','nat','-F','POSTROUTING')
     run('iptables','-t','nat','-F','PREROUTING')
-    run('iptables','-P','FORWARD','DROP')
     # The custom chain may survive an agent process restart within a container.
     try: run('iptables','-S','NWV_PEER_ACL')
     except subprocess.CalledProcessError: run('iptables','-N','NWV_PEER_ACL')
@@ -155,6 +185,9 @@ def configure_firewall():
         run('iptables','-A','FORWARD','-i',dev,'-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
         run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-d',target,'-o',dev,'-j','MASQUERADE')
         run('iptables','-A','FORWARD','-i','wg0','-d',str(subnet),'-j','DROP')
+    connected=json.loads(run('ip','-j','-4','route','show','dev',egress,'scope','link'))
+    for network in protected_destinations(defaults[0],connected):
+        run('iptables','-A','FORWARD','-i','wg0','-o',egress,'-d',str(network),'-j','DROP')
     run('iptables','-A','FORWARD','-i','wg0','-o',egress,'-s',str(NET),'-j','ACCEPT')
     run('iptables','-A','FORWARD','-i',egress,'-o','wg0','-d',str(NET),'-m','conntrack','--ctstate','ESTABLISHED,RELATED','-j','ACCEPT')
     run('iptables','-t','nat','-A','POSTROUTING','-s',str(NET),'-o',egress,'-j','MASQUERADE')

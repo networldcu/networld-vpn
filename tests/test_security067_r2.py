@@ -4,7 +4,7 @@ def module(name):
     spec=importlib.util.spec_from_file_location(name,ROOT/'scripts'/f'{name}.py'); m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
 G=module('security-gate'); M=module('security-manifests')
 POLICY=json.loads((ROOT/'security/beta-exceptions.json').read_text())
-DATE=dt.date(2026,12,11); VERSION='0.7.0-beta.9'
+DATE=dt.date(2026,12,11); VERSION='0.7.0-beta.10'
 E=POLICY['exceptions'][0]
 def report():
     return {'SchemaVersion':2,'ArtifactType':'container_image','Metadata':{'OS':{'Family':'debian','Name':'13.8'},'ImageConfig':{'architecture':'amd64','os':'linux'}},'Results':[{'Class':'os-pkgs','Type':'debian','Vulnerabilities':[{'Severity':'HIGH','VulnerabilityID':E['cve'],'PkgName':E['package'],'InstalledVersion':E['version'],'Status':E['status'],'DataSource':{'ID':'debian'}}]}]}

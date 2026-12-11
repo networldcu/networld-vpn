@@ -16,6 +16,9 @@ Selecciona una subred privada sin solapamientos, un puerto administrativo local 
 
 ## HTTPS privado
 
+Si el instalador no confirma el DNS/HTTPS privado, `RETRY` repite la fase, `SKIP` conserva Pi-hole DNS y la administración local por SSH sin HTTPS privado, y `PAUSE` deja la instalación pendiente. No se sobrescriben registros DNS existentes en conflicto. Para recuperar después, ejecuta `pihole.sh https-enable` o `pihole.sh setup` según el estado.
+
+
 ```bash
 bash scripts/pihole.sh https-enable
 ```

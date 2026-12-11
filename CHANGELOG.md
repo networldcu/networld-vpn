@@ -1,5 +1,12 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.10 · R1
+
+- Aislamiento IPv4 de los peers: Internet público únicamente, bloqueo de redes privadas, destinos especiales, metadatos y direcciones de host/Docker inventariadas. Pi-hole conserva sus excepciones limitadas por servicio y autorización. Las ACL solo restringen; no permiten saltarse el aislamiento.
+- Recuperación interactiva de HTTPS automático con reintento, CA privada o TXT manual. Verificación local independiente de la ruta DNS pública.
+- Recuperación del HTTPS/DNS privado de Pi-hole sin perder su servicio DNS: reintentar, omitir HTTPS privado o pausar.
+- Sin escáner en el host; auditorías CI sin cambios. Propuesta de alcance de excepciones exclusivamente para beta.10, sin ampliar los hallazgos ni el vencimiento.
+
 ## 0.7.0-beta.9 · R1
 
 - Auditoría de vulnerabilidades y SBOM centralizadas en GitHub Actions para ambas arquitecturas antes de publicar.

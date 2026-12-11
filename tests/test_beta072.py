@@ -75,6 +75,7 @@ def test_firewall_scoped_rules_and_default_route(monkeypatch):
         calls.append(args)
         if args==('ip','-j','route','show','default'): return '[{"dev":"eth1"}]'
         if args[:4]==('ip','-j','route','get'): return '[{"dev":"eth0"}]'
+        if args[:5]==('ip','-j','-4','route','show'): return '[]'
         return ''
     with patch.object(a,'run',side_effect=run): a.configure_firewall()
     assert sum('DNAT' in c for c in calls)==2
@@ -97,9 +98,9 @@ def test_network_overlap_and_strict_pihole_policy():
     today=dt.date(2026,12,11)
     old=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.2',today)
     assert old['blocked'] and not old['temporary_exceptions']
-    current=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.9',today)
+    current=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.10',today)
     assert current['temporary_exceptions'] and not current['blocked']
-    pihole=G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.9',today)
+    pihole=G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.10',today)
     assert pihole['blocked'] and not pihole['temporary_exceptions']
     assert (ROOT/'security/pihole-image.txt').read_text().strip() in (ROOT/'pihole/Dockerfile').read_text()
     assert 'NWV_PIHOLE_IMAGE:?' in (ROOT/'compose.pihole.yml').read_text()
