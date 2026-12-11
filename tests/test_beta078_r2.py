@@ -40,13 +40,12 @@ def test_permission_integration_and_revision():
     ins=(ROOT/'install.sh').read_text();up=(ROOT/'upgrade.sh').read_text();cert=(ROOT/'scripts/certificates.sh').read_text()
     assert ins.index('normalize-host-code.py') < ins.index('cat > .env')
     assert 'normalize-host-code.py" "$DEST"' in ins and ins.count('normalize-host-code.py')==2
-    assert up.index('normalize-host-code.py') < up.index('bash scripts/pihole-audit.sh')
+    assert up.index('normalize-host-code.py') < up.index('bash scripts/pihole-prepare.sh')
     assert cert.index('normalize-host-code.py') < cert.index('certificate-control.py preflight') < cert.index('systemctl enable --now')
     assert up.index('systemctl is-active --quiet networld-vpn-certificate-control.socket') < up.index('docker compose stop panel')
     path=ROOT/'upgrade-compatibility.json'; validator=module('upgrade-path');version=(ROOT/'VERSION').read_text().strip()
-    validator.validate(path,version,version,'R2','R1')
-    for old,new in [('R2','R2'),('R2','R1'),('initial','R2')]:
-        with pytest.raises(ValueError): validator.validate(path,version,version,new,old)
+    validator.validate(path,'0.7.0-beta.8',version)
+    with pytest.raises(ValueError): validator.validate(path,version,version,'R2','R1')
 
 @pytest.mark.parametrize('lines,success',[(['short','long-test-passphrase-1234','wrong','long-test-passphrase-1234','long-test-passphrase-1234'],True),(['short'],False),(['long-test-passphrase-1234'],False)])
 def test_backup_configure_retry_and_eof(tmp_path,lines,success):

@@ -69,6 +69,6 @@ exit 0'''}.items():
 
 def test_confirmation_contexts_and_tokens():
     s=(ROOT/'scripts/pihole.sh').read_text(); h=(ROOT/'scripts/pihole-https.sh').read_text()
-    assert 'La imagen ya ha superado la auditoría' in s and 'type ENABLE:' in s
+    assert 'La imagen de la distribución oficial ha superado las comprobaciones locales.' in s and 'type ENABLE:' in s
     assert 'No Docker socket mount or public port' in s and 'type CONTROL:' in s
     assert '"$domain" "$server"' in h and 'No public port is opened' in h and 'type HTTPS:' in h

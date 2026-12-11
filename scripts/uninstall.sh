@@ -50,4 +50,4 @@ for kind in container volume network; do
   [[ -z $ids ]] || { echo "Remaining NETWORLD VPN $kind resources; inspect before installing" >&2; exit 1; }
 done
 printf 'Desinstalación completada / Uninstallation complete.\n'
-echo 'Docker, Trivy cache, external DNS/proxy/firewall and other services retained.'
+echo 'Docker, external DNS/proxy/firewall and other services retained.'

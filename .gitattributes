@@ -3,3 +3,6 @@
 /.gitattributes export-ignore
 /scripts/release-candidate.py export-ignore
 /scripts/release-promote.sh export-ignore
+/scripts/security-gate.py export-ignore
+/scripts/security-manifests.py export-ignore
+/scripts/pihole-evidence.py export-ignore

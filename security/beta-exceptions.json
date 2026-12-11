@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "scope": "exact reviewed Debian 13 HIGH findings only; beta.7 and 0.7.0-beta series, until original expiry; not a finding of non-exploitability",
-  "reviewed_on": "2026-11-27",
-  "expires": "2026-12-11",
+  "scope": "Temporary risk acceptance for 0.7.0-beta.9 only; exact reviewed Debian 13 HIGH findings in agent/panel, no available fix; not a finding of non-exploitability.",
+  "reviewed_on": "2026-12-11",
+  "expires": "2027-01-10",
   "exceptions": [
     {
       "cve": "CVE-2025-69720",
@@ -49,39 +49,6 @@
       "reason": "Application does not invoke infocmp or process terminal descriptions from network users."
     },
     {
-      "cve": "CVE-2026-107494",
-      "package": "libssl3t64",
-      "version": "3.5.9-1~deb13u1",
-      "status": "fix_deferred",
-      "services": [
-        "agent",
-        "panel"
-      ],
-      "reason": "Panel runs HTTP behind Caddy; Python TLS clients use TCP, not OpenSSL QUIC APIs. Agent has no QUIC service. Caddy assessed separately."
-    },
-    {
-      "cve": "CVE-2026-107494",
-      "package": "openssl",
-      "version": "3.5.9-1~deb13u1",
-      "status": "fix_deferred",
-      "services": [
-        "agent",
-        "panel"
-      ],
-      "reason": "Panel runs HTTP behind Caddy; Python TLS clients use TCP, not OpenSSL QUIC APIs. Agent has no QUIC service. Caddy assessed separately."
-    },
-    {
-      "cve": "CVE-2026-107494",
-      "package": "openssl-provider-legacy",
-      "version": "3.5.9-1~deb13u1",
-      "status": "fix_deferred",
-      "services": [
-        "agent",
-        "panel"
-      ],
-      "reason": "Panel runs HTTP behind Caddy; Python TLS clients use TCP, not OpenSSL QUIC APIs. Agent has no QUIC service. Caddy assessed separately."
-    },
-    {
       "cve": "CVE-2026-119373",
       "package": "libsqlite3-0",
       "version": "3.46.1-7+deb13u2",
@@ -113,39 +80,6 @@
         "panel"
       ],
       "reason": "Application uses Python sqlite3 ordinary queries, not session changeset APIs, and does not accept changesets from network users."
-    },
-    {
-      "cve": "CVE-2026-124709",
-      "package": "libssl3t64",
-      "version": "3.5.9-1~deb13u1",
-      "status": "fix_deferred",
-      "services": [
-        "agent",
-        "panel"
-      ],
-      "reason": "Panel and agent do not run OpenSSL QUIC servers. Caddy assessed separately."
-    },
-    {
-      "cve": "CVE-2026-124709",
-      "package": "openssl",
-      "version": "3.5.9-1~deb13u1",
-      "status": "fix_deferred",
-      "services": [
-        "agent",
-        "panel"
-      ],
-      "reason": "Panel and agent do not run OpenSSL QUIC servers. Caddy assessed separately."
-    },
-    {
-      "cve": "CVE-2026-124709",
-      "package": "openssl-provider-legacy",
-      "version": "3.5.9-1~deb13u1",
-      "status": "fix_deferred",
-      "services": [
-        "agent",
-        "panel"
-      ],
-      "reason": "Panel and agent do not run OpenSSL QUIC servers. Caddy assessed separately."
     },
     {
       "cve": "CVE-2026-16742",
@@ -589,10 +523,7 @@
     }
   ],
   "versions": [
-    "0.6.0-beta.7",
-    "0.7.0-beta.1"
+    "0.7.0-beta.9"
   ],
-  "beta_series": [
-    "0.7.0"
-  ]
+  "beta_series": []
 }

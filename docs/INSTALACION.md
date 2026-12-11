@@ -5,7 +5,7 @@
 - Servidor Ubuntu 24.04 LTS (recomendado); el instalador admite también 26.04 LTS. Imágenes oficiales AMD64 y ARM64; valida la conectividad en tu plataforma.
 - Acceso SSH administrativo independiente de la VPN, conexión a Internet y espacio para imágenes y datos.
 - Dominio propio con DNS que apunte al servidor y endpoint WireGuard alcanzable desde tus clientes. Permitir en tu firewall el puerto UDP elegido (51820 por defecto) y el acceso HTTPS que decidas.
-- Docker Engine y Compose (plugin). No necesitas instalarlos previamente: si Docker no existe, acepta la instalación automática o cancela. Si ya está instalado, se conserva y se comprueba su funcionamiento. Pi-hole requiere además Docker >=28 y Compose >=2.33.1, Buildx y Trivy.
+- Docker Engine y Compose (plugin). No necesitas instalarlos previamente: si Docker no existe, acepta la instalación automática o cancela. Si ya está instalado, se conserva y se comprueba su funcionamiento. Pi-hole requiere además Docker >=28 y Compose >=2.33.1; sus imágenes se auditan en GitHub Actions antes de publicar. El servidor comprueba el digest y las versiones mínimas de paquetes de Pi-hole, sin escáner de vulnerabilidades.
 
 No necesitas cuenta de GitHub, token, compilar imágenes ni preparar manifiestos. Si existe una instalación, usa [Actualización](ACTUALIZACION.md). Guarda un snapshot si compartes el servidor con otros servicios.
 
@@ -14,8 +14,8 @@ No necesitas cuenta de GitHub, token, compilar imágenes ni preparar manifiestos
 En el servidor, ejecuta (si falta `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`):
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.8/networld-vpn-0.7.0-beta.8.bootstrap.sh -o networld-vpn-install.sh &&
-sudo bash networld-vpn-install.sh 0.7.0-beta.8 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.9/networld-vpn-0.7.0-beta.9.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.9 install
 ```
 
 El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.
@@ -35,7 +35,7 @@ Si Docker no existe, responde `s` a la pregunta de instalación automática. Se 
 | HTTPS | `caddy` automático por defecto si 80/443 están libres; si alguno está ocupado, `manual` (TXT) o `local` (CA privada) |
 | Contraseña | Una contraseña administrativa fuerte, mínimo 14 caracteres; confirmar |
 
-Revisa el resumen y confirma `INSTALL`. Si seleccionaste DNS-01 manual, completa el registro TXT público y la comprobación del certificado según [HTTPS](HTTPS.md). Si seleccionaste Pi-hole, completa sus parámetros y las confirmaciones de activación `ENABLE`, HTTPS privado `HTTPS` y control de contraseña `CONTROL` según las opciones elegidas. Consulta [Pi-hole](PIHOLE.md). No desactives las auditorías si aparece un bloqueo.
+Revisa el resumen y confirma `INSTALL`. Si seleccionaste DNS-01 manual, completa el registro TXT público y la comprobación del certificado según [HTTPS](HTTPS.md). Si seleccionaste Pi-hole, completa sus parámetros y las confirmaciones de activación `ENABLE`, HTTPS privado `HTTPS` y control de contraseña `CONTROL` según las opciones elegidas. Consulta [Pi-hole](PIHOLE.md). Si la imagen no supera las comprobaciones locales, detén la instalación y revisa el informe.
 
 ## 4. Primer acceso
 

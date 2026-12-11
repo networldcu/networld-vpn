@@ -1,6 +1,6 @@
 # Pi-hole opcional
 
-Pi-hole proporciona DNS filtrado para clientes VPN. Puedes elegirlo en el asistente inicial o activarlo posteriormente. Usa una distribución oficial con su manifiesto de imágenes intacto. Requiere Docker >=28, Compose >=2.33.1, Buildx y Trivy. Las dos arquitecturas se auditan antes de activar; no se omiten bloqueos de seguridad.
+Pi-hole proporciona DNS filtrado para clientes VPN. Puedes elegirlo en el asistente inicial o activarlo posteriormente. Usa una distribución oficial con su manifiesto de imágenes intacto. Requiere Docker >=28, Compose >=2.33.1; sin escáner de vulnerabilidades en el servidor. Las dos arquitecturas se auditan en GitHub Actions antes de publicar; la activación descarga únicamente el digest del manifiesto oficial y comprueba las versiones mínimas de paquetes localmente. No se realiza un análisis de vulnerabilidades posterior a la publicación.
 
 ## Activar después de instalar
 

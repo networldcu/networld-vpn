@@ -177,7 +177,7 @@ if [[ $PROXY == external ]]; then printf 'Configure external HTTPS proxy -> 127.
 bash scripts/verify.sh 9>&- || echo 'Core verification requires review / Revisar verificación del núcleo.' >&2
 if [[ $INSTALL_PIHOLE == yes ]]; then
   if [[ $PHASE == addon ]]; then
-    echo '=== Pi-hole: audit and activation / auditoría y activación ==='
+    echo '=== Pi-hole: image verification and activation / verificación de imagen y activación ==='
     if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then
       bash scripts/pihole.sh status 9>&-
     else
