@@ -9,13 +9,17 @@
 
 No necesitas cuenta de GitHub, token, compilar imágenes ni preparar manifiestos. Si existe una instalación, usa [Actualización](ACTUALIZACION.md). Guarda un snapshot si compartes el servidor con otros servicios.
 
+## Aislamiento IPv4
+
+Los peers tienen salida a Internet público únicamente. Se bloquean destinos RFC1918, loopback, link-local, CGNAT, multicast, otros rangos especiales y los destinos del host y Docker conocidos al desplegar. Una ACL del peer restringe aún más el acceso, no habilita LAN. Pi-hole mantiene DNS y HTTPS privado autorizado. Las IP públicas adicionales detrás de NAT, cambios de DNS o nuevas redes del host requieren revisar/actualizar el inventario (véase [Aislamiento de red](AISLAMIENTO.md)). IPv6 fuera del túnel no está cubierto por esta medida.
+
 ## 2. Instalar
 
 En el servidor, ejecuta (si falta `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`):
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.9/networld-vpn-0.7.0-beta.9.bootstrap.sh -o networld-vpn-install.sh &&
-sudo bash networld-vpn-install.sh 0.7.0-beta.9 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.10/networld-vpn-0.7.0-beta.10.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.10 install
 ```
 
 El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.

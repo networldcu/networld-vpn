@@ -62,4 +62,8 @@ def configure(domain,address):
 
 if __name__=='__main__':
     try: configure(*sys.argv[1:])
-    except (ValueError,KeyError,TypeError,OSError,subprocess.SubprocessError): sys.exit('Private DNS setup failed / Configuración DNS privada no confirmada')
+    except ValueError as exc:
+        # Only known, non-secret diagnoses are displayed.
+        safe={'Invalid DNS name','Unexpected DNS hosts format','Existing CNAME conflict; review manually','Existing DNS record conflict; review manually','Local DNS resolution not confirmed'}
+        sys.exit('Private DNS setup failed / Configuración DNS privada no confirmada: '+(str(exc) if str(exc) in safe else 'Invalid DNS settings'))
+    except (KeyError,TypeError,OSError,subprocess.SubprocessError): sys.exit('Private DNS setup failed / Configuración DNS privada no confirmada: check FTL status and logs')

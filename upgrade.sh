@@ -28,6 +28,7 @@ fi
 printf 'Upgrade path: %s -> %s (additive SQLite migrations)\n' "$OLD" "$NEW"
 [[ ! -e $SRC/.env && ! -e $SRC/.install-pending ]] || { echo 'Kit must not contain .env'; exit 1; }
 cd "$DEST"
+unset NWV_PROTECTED_DESTINATIONS
 # A host ACME worker must not execute across a code switch.
 if systemctl is-active --quiet networld-vpn-certificate-control.socket || systemctl is-active --quiet networld-vpn-certificate.service; then
   echo 'Finish ACME requests and disable certificate control before upgrade: bash scripts/certificates.sh disable' >&2; exit 1
@@ -131,7 +132,7 @@ sed -i '/^NWV_HOST_ZONE=/d' "$STAGE/.env"
 printf 'NWV_HOST_ZONE=%s\n' "$(bash "$STAGE/scripts/host-zone.sh")" >> "$STAGE/.env"
 install -d -m 0750 -o root -g 10001 /var/lib/networld-vpn/exports
 if ((addon)); then python3 "$STAGE/scripts/pihole-addresses.py" --migrate "$STAGE/.env" 8>&- 9>&-; fi
-(cd "$STAGE"; docker compose config --quiet; bash scripts/prepare-images.sh 8>&- 9>&-)
+(cd "$STAGE"; python3 scripts/host-network-guard.py .env 8>&- 9>&-; docker compose config --quiet; bash scripts/prepare-images.sh 8>&- 9>&-)
 # If an error follows, the snapshot and image tags remain. No automatic deletion.
 snapshot_error() {
   trap - ERR

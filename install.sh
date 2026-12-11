@@ -27,7 +27,7 @@ else
   [[ ! -e $SRC/.env && ! -e $SRC/.install-pending ]] || { echo 'Source kit contains deployment state; use clean kit'; exit 1; }
 fi
 source "$SRC/scripts/install-credentials.sh"
-unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME
+unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME NWV_PROTECTED_DESTINATIONS
 write_state() {
   local tmp
   tmp=$(mktemp "$DEST/.install-state-XXXXXXXX")
@@ -88,7 +88,7 @@ source "$SRC/scripts/install-wizard.sh"
 collect_install_settings
 collect_admin_password
 # Use only this new deployment's Compose settings.
-unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME
+unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME NWV_PROTECTED_DESTINATIONS
 modprobe wireguard || { echo 'Kernel WireGuard unavailable'; exit 1; }
 install -d -m 0700 "$DEST"
 cp -a "$SRC"/. "$DEST"/
@@ -149,26 +149,28 @@ fi
 if [[ $PHASE == core ]]; then
   echo '=== Núcleo / Core: images and administrator ==='
   docker compose config --quiet
+  python3 scripts/host-network-guard.py .env 9>&-
   bash scripts/prepare-images.sh 9>&-
   docker compose up -d --wait agent
   printf '%s\n' "$ADMIN_PASSWORD" | docker compose run --rm --no-deps -T panel python app.py create-initial-admin-stdin
   unset ADMIN_PASSWORD
-  docker compose up -d --wait
+  if [[ $PROXY == caddy ]]; then
+    # Public ACME and Caddy startup are recoverable separately from the core.
+    docker compose up -d --wait panel
+  else
+    docker compose up -d --wait
+  fi
   if [[ $PROXY == local ]]; then bash scripts/export-ca.sh 9>&-; fi
   docker compose ps
-  if grep -qx 'NWV_ACME_REQUESTED=yes' .env; then write_state certificate; else write_state addon; fi
+  if [[ $PROXY == caddy ]] || grep -qx 'NWV_ACME_REQUESTED=yes' .env; then write_state certificate; else write_state addon; fi
 fi
 if [[ $PHASE == certificate ]]; then
-  # A local CA keeps HTTPS usable during manual validation. Never stop another service.
-  if grep -qx 'NWV_TLS_MODE=manual' .env; then
-    echo 'Certificate already activated / Certificado ya activado.'
-  elif ! { bash scripts/certificates.sh enable 9>&- && bash scripts/certificates.sh issue 9>&-; }; then
-    echo 'DNS-01 no completado; se conserva la CA privada. / DNS-01 incomplete; private CA retained.'
-    read -rp 'LOCAL = continuar con CA privada / continue with private CA; cualquier otra respuesta = pausar / otherwise pause: ' answer
-    [[ $answer == LOCAL ]] || exit 1
-  fi
+  source "$DEST/scripts/install-https-recovery.sh"
+  finish_install_https
   sed -i '/^NWV_ACME_REQUESTED=yes$/d' .env
-  PROXY=$(sed -n 's/^NWV_TLS_MODE=//p' .env)
+  load_setting NWV_TLS_MODE
+  load_setting PANEL_HTTPS_PORT
+  PROXY=$NWV_TLS_MODE
   write_state addon
 fi
 URL="https://$PANEL_DOMAIN"; [[ $PANEL_HTTPS_PORT == 443 ]] || URL+=":$PANEL_HTTPS_PORT"
@@ -187,11 +189,27 @@ if [[ $INSTALL_PIHOLE == yes ]]; then
   fi
   if [[ $PHASE == private ]]; then
     if [[ $PIHOLE_PRIVATE == yes ]]; then
-      if grep -q '^NWV_PIHOLE_HTTPS_DOMAIN=.' .env; then
-        bash scripts/pihole.sh setup 9>&-
-      else
-        bash scripts/pihole.sh https-enable 9>&-
-      fi
+      while :; do
+        if grep -q '^NWV_PIHOLE_HTTPS_DOMAIN=.' .env; then
+          if bash scripts/pihole.sh setup 9>&-; then break; fi
+        else
+          if bash scripts/pihole.sh https-enable 9>&-; then break; fi
+        fi
+        echo 'No se confirmó HTTPS/DNS privado de Pi-hole. La VPN y el DNS pueden seguir funcionando.' >&2
+        echo 'Private Pi-hole HTTPS/DNS not confirmed. VPN and DNS may still be operational.' >&2
+        read -rp 'RETRY = reintentar; SKIP = continuar sin HTTPS privado (conservar Pi-hole DNS y SSH); PAUSE = reanudar después: ' answer
+        case ${answer^^} in
+          RETRY) continue;;
+          SKIP)
+            if grep -q '^NWV_PIHOLE_HTTPS_DOMAIN=.' .env; then
+              printf 'DISABLE\n' | bash scripts/pihole.sh https-disable 9>&-
+            fi
+            PIHOLE_PRIVATE=no
+            echo 'Pi-hole DNS conservado; administración por SSH. / DNS retained; local SSH administration.'
+            break;;
+          PAUSE) exit 1;; *) echo 'Invalid choice';;
+        esac
+      done
     fi
     write_state first-admin
   fi

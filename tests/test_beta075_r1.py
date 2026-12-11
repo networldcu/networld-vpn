@@ -60,6 +60,7 @@ def installer_fixture(tmp_path, addon='yes'):
     fakeos=tmp_path/'os-release'; fakeos.write_text('ID=ubuntu\nVERSION_ID=24.04\n')
     s=(ROOT/'install.sh').read_text().replace('DEST=/opt/networld-vpn',f'DEST={dest}').replace('. /etc/os-release',f'. {fakeos}').replace('[[ $EUID == 0 ]]','true').replace('== 0:600',f'== {os.getuid()}:600').replace('/run/lock/networld-vpn-install.lock',str(tmp_path/'install.lock')).replace('install -d -m 0750 -o root -g 10001 /var/lib/networld-vpn/exports',f'install -d -m 0750 {tmp_path}/exports')
     (src/'install.sh').write_text(s); (src/'VERSION').write_text('0.7.0-beta.5\n'); (src/'REVISION').write_text('R1\n'); (src/'docker-compose.yml').write_text('mock')
+    (scripts/'host-network-guard.py').write_text('print("guard fixture")')
     (scripts/'normalize-host-code.py').write_text('import sys; print("normalize host code fixture")')
     (scripts/'install-credentials.sh').write_text((ROOT/'scripts/install-credentials.sh').read_text())
     (scripts/'install-wizard.sh').write_text('''collect_install_settings() {

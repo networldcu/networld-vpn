@@ -14,6 +14,7 @@ services:
     environment:
       VPN_NETWORK: ${VPN_NETWORK:?required}
       VPN_PORT: ${VPN_PORT:?required}
+      NWV_PROTECTED_DESTINATIONS: ${NWV_PROTECTED_DESTINATIONS:-}
     ports:
       - '${VPN_PORT}:${VPN_PORT}/udp'
     volumes:
