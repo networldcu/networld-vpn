@@ -29,6 +29,7 @@ LABELS={
  'sessions_revoked':('security','info','Sesiones administrativas revocadas','Administrator sessions revoked'),
  'portal_issued':('security','info','Clave de acceso al portal emitida o regenerada','Portal access key issued or rotated'),
  'portal_revoked':('security','info','Acceso al portal revocado','Portal access revoked'),
+ 'auth_limits_console_reset':('security','info','Límites de autenticación restablecidos por consola','Authentication limits reset from console'),
  'portal_login':('security','info','Usuario accedió al portal','Peer signed in to portal'),
  'create':('peers','info','Peer creado','Peer created'), 'edit':('peers','info','Peer editado','Peer edited'),
  'delete':('peers','warning','Peer eliminado','Peer deleted'), 'rotate':('peers','warning','Claves WireGuard regeneradas','WireGuard keys rotated'),

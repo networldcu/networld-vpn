@@ -14,6 +14,8 @@ trap cleanup EXIT
 "${cmd[@]}" exec -T panel python -c 'import app,time; s=app.call("stats"); assert s["public"]; h=app.call("history",start=0,end=86400); assert "totals" in h; assert "policies" in app.call("quotas")'
 "${cmd[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > tls-trust/root.crt
 curl --fail --silent --show-error --max-time 15 --cacert tls-trust/root.crt --resolve vpn.example.org:18443:127.0.0.1 https://vpn.example.org:18443/login >/dev/null
+# Actual TLS request through Caddy: verify client-supplied IP headers are overwritten.
+"${cmd[@]}" exec -T panel python - < tests/auth-proxy-smoke.py
 for svc in panel agent; do
   "${cmd[@]}" exec -T "$svc" python - "$svc" < scripts/maintenance-probe.py | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["integrity"] and r["permissions"] and r.get("totals_match",True)'
 done
