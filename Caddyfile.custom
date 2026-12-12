@@ -10,10 +10,14 @@ https://{$PANEL_DOMAIN}:443 {
         remote_ip {$PANEL_PORTAL_ALLOWED_CIDRS:127.0.0.1/32 ::1/128}
     }
     handle @portal {
-        reverse_proxy panel:8080
+        reverse_proxy panel:8080 {
+            header_up X-NWV-Client-IP {http.request.remote.host}
+        }
     }
     handle @allowed {
-        reverse_proxy panel:8080
+        reverse_proxy panel:8080 {
+            header_up X-NWV-Client-IP {http.request.remote.host}
+        }
     }
     handle {
         respond "Forbidden" 403

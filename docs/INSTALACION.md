@@ -18,8 +18,8 @@ Los peers tienen salida a Internet público únicamente. Se bloquean destinos RF
 En el servidor, ejecuta (si falta `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`):
 
 ```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.10/networld-vpn-0.7.0-beta.10.bootstrap.sh -o networld-vpn-install.sh &&
-sudo bash networld-vpn-install.sh 0.7.0-beta.10 install
+curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.11/networld-vpn-0.7.0-beta.11.bootstrap.sh -o networld-vpn-install.sh &&
+sudo bash networld-vpn-install.sh 0.7.0-beta.11 install
 ```
 
 El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.

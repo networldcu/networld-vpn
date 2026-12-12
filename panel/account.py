@@ -59,8 +59,3 @@ def verify_second(c,code,allow_recovery=True):
         c.execute('UPDATE account SET last_step=? WHERE id=1',(n,)); return True
     if allow_recovery and len(code)==32 and c.execute('DELETE FROM recovery_codes WHERE digest=?',(digest(code),)).rowcount==1: return True
     return False
-
-def limited(c):
-    now=int(time.time()); c.execute('DELETE FROM attempts WHERE ts<?',(now-300,)); return c.execute('SELECT count(*) FROM attempts').fetchone()[0]>=10
-
-def failure(c): c.execute('INSERT INTO attempts VALUES(?)',(int(time.time()),))

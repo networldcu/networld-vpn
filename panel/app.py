@@ -16,6 +16,7 @@ import qrcode
 import model as m
 import monitor
 import account
+import rate_limit
 import notifications
 import releases
 import portal
@@ -53,6 +54,7 @@ SOCK=os.getenv('NWV_SOCKET','/run/nwv/agent.sock')
 PH=PasswordHasher()
 m.init()
 account.init()
+with m.db() as c: rate_limit.init(c)
 notifications.init()
 portal.init()
 DUMMY=PH.hash(secrets.token_urlsafe(32))
@@ -245,16 +247,16 @@ async def login(req:Request):
     f=await checked(req); password=str(f.get('password','')); identity=str(f.get('identity','')).strip().lower()
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if account.limited(c): return render(req,'login.html',message=tr(req,'Demasiados intentos. Espera 5 minutos.','Too many attempts. Wait 5 minutes.'))
+        if not rate_limit.login(c,rate_limit.source(req)): return render(req,'login.html',message=tr(req,'Demasiados intentos. Espera 5 minutos.','Too many attempts. Wait 5 minutes.'))
         r=c.execute('SELECT password FROM admin WHERE id=1').fetchone(); a=account.get(c)
         try: valid=len(password)<=1024 and PH.verify(r[0] if r else DUMMY,password) and bool(r) and bool(identity) and identity in (a['username'],a['email'])
         except VerificationError: valid=False
         if not valid:
-            account.failure(c); audit(c,'login_failed',actor='unknown'); return render(req,'login.html',message=tr(req,'Credenciales incorrectas.','Invalid credentials.'))
+            audit(c,'login_failed',actor='unknown'); return render(req,'login.html',message=tr(req,'Credenciales incorrectas.','Invalid credentials.'))
         if a['totp']:
             pending=account.challenge(c); lang=req.session.get('lang','es'); theme=req.session.get('theme','dark'); req.session.clear(); req.session.update(challenge=pending,lang=lang,theme=theme)
             return redirect('/login/2fa')
-        c.execute('DELETE FROM attempts'); audit(c,'login'); token=account.issue(c)
+        audit(c,'login'); token=account.issue(c)
     return session_login(req,token,r[0])
 
 @app.get('/login/2fa')
@@ -269,10 +271,10 @@ async def second(req:Request):
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
         if not account.challenge_ok(c,challenge): return redirect('/login')
-        if account.limited(c): return render(req,'second.html',message=tr(req,'Demasiados intentos. Espera 5 minutos.','Too many attempts. Wait 5 minutes.'))
+        if not rate_limit.second(c,rate_limit.source(req),challenge): return render(req,'second.html',message=tr(req,'Demasiados intentos. Espera 5 minutos.','Too many attempts. Wait 5 minutes.'))
         if not account.verify_second(c,code):
-            account.failure(c); audit(c,'2fa_failed',actor='unknown'); return render(req,'second.html',message=tr(req,'Código incorrecto o utilizado.','Invalid or used code.'))
-        c.execute('DELETE FROM login_challenges WHERE token=?',(account.digest(challenge),)); c.execute('DELETE FROM attempts'); audit(c,'login_2fa'); token=account.issue(c); r=c.execute('SELECT password FROM admin WHERE id=1').fetchone()
+            audit(c,'2fa_failed',actor='unknown'); return render(req,'second.html',message=tr(req,'Código incorrecto o utilizado.','Invalid or used code.'))
+        c.execute('DELETE FROM login_challenges WHERE token=?',(account.digest(challenge),)); audit(c,'login_2fa'); token=account.issue(c); r=c.execute('SELECT password FROM admin WHERE id=1').fetchone()
     return session_login(req,token,r[0])
 
 @app.post('/logout')
@@ -517,7 +519,7 @@ async def portal_checked(req):
 async def portal_login(req:Request):
     f=await portal_checked(req); key=str(f.get('key','')).strip()
     with m.db() as c:
-        session,pid=portal.login(c,key)
+        session,pid=portal.login(c,key,origin=rate_limit.source(req))
         if pid is not None:
             portal.logout(c,req.cookies.get(portal.COOKIE)); audit(c,'portal_login',pid,actor='peer')
     if pid is None:
@@ -732,7 +734,7 @@ def store_admin_password(password, initial_only=False):
         if initial_only and c.execute('SELECT 1 FROM admin WHERE id=1').fetchone():
             print('Administrator already exists; unchanged / Administrador existente, sin cambios')
             return
-        c.execute('INSERT INTO admin(id,password) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET password=excluded.password',(PH.hash(password),)); c.execute('DELETE FROM attempts'); account.revoke(c); audit(c,'password_change')
+        c.execute('INSERT INTO admin(id,password) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET password=excluded.password',(PH.hash(password),)); rate_limit.clear_admin(c); c.execute('DELETE FROM attempts'); account.revoke(c); audit(c,'password_change')
     print('Administrator configured / Administrador configurado')
 
 
@@ -898,8 +900,8 @@ async def server_certificate(req:Request):
     if op not in ('start','check','cancel') or (op!='start' and not re.fullmatch(r'[a-f0-9]{32}',job)) or not certificate_control_ready() or os.getenv('TLS_PROXY','external') not in ('local','manual'):
         raise HTTPException(400,'Invalid certificate operation')
     with m.db() as c:
-        if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
-            account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/server')
+        if not verify_current(c,req,str(f.get('current','')),second=lambda: not account.get(c)['totp'] or account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
+            flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/server')
     try: result=await asyncio.to_thread(certificate_request,op,job)
     except (OSError,ValueError,RuntimeError): result='unavailable'
     ok=result is True
@@ -1020,8 +1022,8 @@ async def pihole_access(req:Request):
         with m.db() as c:
             valid={r[0] for r in c.execute('SELECT public FROM peers')}
             if not keys<=valid: raise HTTPException(400,'Unknown peer')
-            if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
-                account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/services/pihole')
+            if not verify_current(c,req,str(f.get('current','')),second=lambda: not account.get(c)['totp'] or account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
+                flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/services/pihole')
             c.execute("INSERT INTO settings VALUES('pihole_admin_keys',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(json.dumps(sorted(keys)),)); audit(c,'pihole_access_change',detail=str(len(keys)))
         try:
             await asyncio.to_thread(sync)
@@ -1050,8 +1052,8 @@ async def pihole_password(req:Request):
     if f.get('confirm')!='yes':
         flash(req,'Confirma la breve interrupción DNS.','Confirm the brief DNS interruption.'); return redirect('/services/pihole')
     with m.db() as c:
-        if not verify_current(c,str(f.get('current',''))) or (account.get(c)['totp'] and not account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
-            account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/services/pihole')
+        if not verify_current(c,req,str(f.get('current','')),second=lambda: not account.get(c)['totp'] or account.verify_second(c,str(f.get('code','')),allow_recovery=False)):
+            flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/services/pihole')
     try: ok=await asyncio.to_thread(pihole_password_request,new)
     except (OSError,ValueError,RuntimeError): ok=False
     with m.db() as c: audit(c,'pihole_password_change' if ok else 'pihole_password_unconfirmed')
@@ -1082,12 +1084,14 @@ async def change_zone(req:Request):
         c.execute("INSERT INTO settings VALUES('zone',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",(zone,)); audit(c,'timezone_change')
     flash(req,'Zona guardada; las cuotas existentes conservan su zona.','Time zone saved; existing quotas keep their own zone.'); return redirect('/settings')
 
-def verify_current(c, password):
-    if account.limited(c): return False
+def verify_current(c, req, password, *, second=None):
+    sid=req.session.get('sid')
+    if not account.active(c,sid) or not rate_limit.reauth(c,sid): return False
     r=c.execute('SELECT password FROM admin WHERE id=1').fetchone()
     try: ok=bool(r and len(password)<=1024 and PH.verify(r[0],password))
     except VerificationError: ok=False
-    if not ok: account.failure(c)
+    if ok and second is not None: ok=bool(second())
+    if ok: rate_limit.reauth_success(c,sid)
     return ok
 
 @app.post('/settings/profile')
@@ -1097,7 +1101,7 @@ async def save_account(req:Request):
     except ValueError: flash(req,'Perfil no válido.','Invalid profile.'); return redirect('/settings')
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if not verify_current(c,str(f.get('current',''))): flash(req,'Contraseña incorrecta o demasiados intentos.','Invalid password or too many attempts.'); return redirect('/settings')
+        if not verify_current(c,req,str(f.get('current',''))): flash(req,'Contraseña incorrecta o demasiados intentos.','Invalid password or too many attempts.'); return redirect('/settings')
         c.execute("UPDATE account SET username=?,email=?,fullname=?,pending='',pending_until=0 WHERE id=1",values); account.revoke(c); audit(c,'profile_change')
     req.session.clear(); return redirect('/login')
 
@@ -1106,7 +1110,7 @@ async def start_2fa(req:Request):
     require(req); f=await checked(req)
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if account.get(c)['totp'] or not verify_current(c,str(f.get('current',''))): flash(req,'No se pudo iniciar 2FA.','Could not start 2FA.'); return redirect('/settings')
+        if account.get(c)['totp'] or not verify_current(c,req,str(f.get('current',''))): flash(req,'No se pudo iniciar 2FA.','Could not start 2FA.'); return redirect('/settings')
         pending=account.encrypt(account.new_secret())
         c.execute('UPDATE account SET pending=?,pending_until=? WHERE id=1',(pending,int(time.time())+600))
     req.session['setup_2fa']=account.digest(pending)
@@ -1136,9 +1140,8 @@ async def enable_2fa(req:Request):
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE'); a=account.get(c)
         if not setup_valid(req,a): return redirect('/settings')
-        if not verify_current(c,str(f.get('current',''))): flash(req,'Contraseña incorrecta o demasiados intentos.','Invalid password or too many attempts.'); return redirect('/settings/2fa')
         step=account.match(account.decrypt(a['pending']),str(f.get('code','')))
-        if step is None: account.failure(c); flash(req,'Código no válido.','Invalid code.'); return redirect('/settings/2fa')
+        if not verify_current(c,req,str(f.get('current','')),second=lambda: step is not None): flash(req,'Verificación incorrecta o demasiados intentos.','Verification failed or too many attempts.'); return redirect('/settings/2fa')
         c.execute("UPDATE account SET totp=pending,pending='',pending_until=0,last_step=? WHERE id=1",(step,)); codes=account.recovery(c); account.revoke(c); audit(c,'2fa_enabled')
     req.session.clear(); return render(req,'recovery.html',codes=codes)
 
@@ -1147,8 +1150,8 @@ async def disable_2fa(req:Request):
     require(req); f=await checked(req)
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if not verify_current(c,str(f.get('current',''))) or not account.verify_second(c,str(f.get('code',''))):
-            account.failure(c); flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/settings')
+        if not verify_current(c,req,str(f.get('current','')),second=lambda: account.verify_second(c,str(f.get('code','')))):
+            flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/settings')
         c.execute("UPDATE account SET totp='',last_step=-1,pending='',pending_until=0 WHERE id=1"); c.execute('DELETE FROM recovery_codes'); account.revoke(c); audit(c,'2fa_disabled')
     req.session.clear(); return redirect('/login')
 
@@ -1157,7 +1160,7 @@ async def revoke_sessions(req:Request):
     require(req); f=await checked(req)
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if not verify_current(c,str(f.get('current',''))): flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/settings')
+        if not verify_current(c,req,str(f.get('current',''))): flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/settings')
         account.revoke(c); audit(c,'sessions_revoked')
     req.session.clear(); return redirect('/login')
 
@@ -1170,14 +1173,9 @@ async def change_password(req:Request):
         with m.db() as c:
             c.execute('BEGIN IMMEDIATE'); r=c.execute('SELECT password FROM admin WHERE id=1').fetchone()
             if not r or not hmac.compare_digest(req.session.get('stamp',''),stamp(r[0])): raise HTTPException(401,'Authentication required')
-            now=int(time.time()); c.execute('DELETE FROM attempts WHERE ts<?',(now-300,))
-            if c.execute('SELECT count(*) FROM attempts').fetchone()[0]>=5:
-                flash(req,'Demasiados intentos. Espera 5 minutos.','Too many attempts. Wait 5 minutes.'); return redirect('/settings')
-            try: ok=PH.verify(r[0],current)
-            except VerificationError: ok=False
-            if not ok:
-                c.execute('INSERT INTO attempts VALUES(?)',(now,)); flash(req,'Contraseña actual incorrecta.','Incorrect current password.'); return redirect('/settings')
-            c.execute('UPDATE admin SET password=? WHERE id=1',(PH.hash(new),)); c.execute('DELETE FROM attempts'); account.revoke(c); audit(c,'password_change')
+            if not verify_current(c,req,current):
+                flash(req,'Contraseña incorrecta o demasiados intentos.','Invalid password or too many attempts.'); return redirect('/settings')
+            c.execute('UPDATE admin SET password=? WHERE id=1',(PH.hash(new),)); account.revoke(c); audit(c,'password_change')
     req.session.clear(); return redirect('/login')
 
 def policy_form(f):
@@ -1338,7 +1336,7 @@ async def smtp_save(req:Request):
     try:
         with m.db() as c:
             c.execute('BEGIN IMMEDIATE')
-            if not verify_current(c,str(f.get('current',''))): flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/notifications')
+            if not verify_current(c,req,str(f.get('current',''))): flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/notifications')
             cfg=notifications.validate(f,notifications.config(c)); c.execute('INSERT OR REPLACE INTO smtp_config VALUES(1,?)',(json.dumps(cfg),)); audit(c,'smtp_settings')
         flash(req,'SMTP guardado.','SMTP saved.')
     except (ValueError,TypeError): flash(req,'Configuración o contraseña no válida.','Invalid configuration or password.')
@@ -1349,7 +1347,7 @@ async def smtp_test(req:Request):
     require(req); f=await checked(req)
     with m.db() as c:
         c.execute('BEGIN IMMEDIATE')
-        if not verify_current(c,str(f.get('current',''))): flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/notifications')
+        if not verify_current(c,req,str(f.get('current',''))): flash(req,'Verificación incorrecta.','Verification failed.'); return redirect('/notifications')
         cfg=notifications.config(c)
     try: await asyncio.to_thread(notifications.mail,cfg,'NETWORLD VPN — Test','Prueba SMTP / SMTP test'); flash(req,'Mensaje aceptado por SMTP.','Message accepted by SMTP.')
     except Exception: flash(req,'No se pudo entregar al SMTP; revisa TLS, red y credenciales.','Could not deliver to SMTP; check TLS, network and credentials.')
@@ -1384,6 +1382,11 @@ if __name__=='__main__':
     elif sys.argv[1:]==['reset-2fa']:
         if input('Type RESET-2FA to revoke all sessions and remove TOTP: ')!='RESET-2FA': sys.exit('Cancelled')
         with m.db() as c:
-            c.execute("UPDATE account SET totp='',pending='',pending_until=0,last_step=-1 WHERE id=1"); c.execute('DELETE FROM recovery_codes'); c.execute('DELETE FROM attempts'); account.revoke(c); audit(c,'2fa_console_reset')
+            c.execute("UPDATE account SET totp='',pending='',pending_until=0,last_step=-1 WHERE id=1"); c.execute('DELETE FROM recovery_codes'); rate_limit.clear_admin(c); c.execute('DELETE FROM attempts'); account.revoke(c); audit(c,'2fa_console_reset')
         print('2FA reset; all sessions revoked')
-    else: sys.exit('Usage: python app.py create-admin | reset-2fa')
+    elif sys.argv[1:]==['clear-auth-limits']:
+        if input('Type CLEAR-AUTH-LIMITS to clear temporary administrator rate limits: ')!='CLEAR-AUTH-LIMITS': sys.exit('Cancelled')
+        with m.db() as c:
+            rate_limit.clear_admin(c); audit(c,'auth_limits_console_reset')
+        print('Administrator rate limits cleared; passwords, 2FA and sessions unchanged')
+    else: sys.exit('Usage: python app.py create-admin | reset-2fa | clear-auth-limits')

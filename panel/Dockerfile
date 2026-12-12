@@ -4,7 +4,7 @@ RUN python -m pip install --no-cache-dir --upgrade pip==26.3 setuptools==84.2.1
 WORKDIR /app
 COPY panel/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 nwv && useradd -u 10001 -g 10001 -M nwv && install -d -m 0700 -o nwv -g nwv /data
-COPY panel/app.py panel/model.py panel/monitor.py panel/account.py panel/notifications.py panel/releases.py panel/portal.py panel/events.py panel/peer_listing.py ./
+COPY panel/app.py panel/model.py panel/monitor.py panel/account.py panel/rate_limit.py panel/notifications.py panel/releases.py panel/portal.py panel/events.py panel/peer_listing.py ./
 COPY VERSION REVISION ./
 COPY panel/templates/ templates/
 COPY panel/static/ static/

@@ -1,5 +1,11 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.11 R1
+
+- Isolate login, TOTP, reauthentication and portal rate limits; trust only verified proxy addresses.
+- Add SSH recovery for temporary administrator rate limits.
+- Carry forward the exact temporary security exceptions, pending explicit authorization.
+
 ## 0.7.0-beta.10 · R1
 
 - Recarga explícita del DNS de Pi-hole tras guardar el registro privado, incluso si ya existe; también después de restaurar los registros en caso de fallo.

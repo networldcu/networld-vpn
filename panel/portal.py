@@ -1,6 +1,7 @@
 """Read-only peer portal. Tokens and sessions are unrelated to WireGuard credentials."""
 import hashlib, hmac, re, secrets, time
 import model as m
+import rate_limit
 
 COOKIE='__Host-nwv_portal'
 CSRF='__Host-nwv_portal_csrf'
@@ -41,13 +42,11 @@ def recover(c,pid):
     except (InvalidToken,UnicodeError): return None
     return key if valid(key) and hmac.compare_digest(digest(key),row['digest']) else None
 
-def login(c,key,now=None):
+def login(c,key,now=None,*,origin='unknown'):
     now=int(time.time() if now is None else now)
     c.execute('BEGIN IMMEDIATE')
-    c.execute('DELETE FROM portal_attempts WHERE ts<=?',(now-60,))
     c.execute('DELETE FROM portal_sessions WHERE expires<=?',(now,))
-    if c.execute('SELECT COUNT(*) FROM portal_attempts').fetchone()[0]>=60: return 'limited',None
-    c.execute('INSERT INTO portal_attempts VALUES(?)',(now,))
+    if not rate_limit.portal(c,origin,now): return 'limited',None
     row=c.execute('SELECT k.pid FROM portal_keys k JOIN peers p ON p.id=k.pid WHERE k.digest=?',(digest(key),)).fetchone() if valid(key) else None
     if not row: return 'invalid',None
     session=secrets.token_urlsafe(32)

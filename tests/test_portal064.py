@@ -59,8 +59,10 @@ def test_portal_cookie_attributes_logout_and_limit(client):
     assert c.post('/portal/logout',data={'csrf':c.cookies.get(portal.CSRF)},follow_redirects=False).status_code==303
     with m.db() as db: assert portal.current(db,sid) is None
     now=int(time.time());
-    with m.db() as db: db.executemany('INSERT INTO portal_attempts VALUES(?)',[(now,)]*60)
-    with m.db() as db: assert portal.login(db,k,now)==('limited',None)
+    for _ in range(60):
+        with m.db() as db: assert portal.login(db,'invalid',now,origin='192.0.2.1')==('invalid',None)
+    with m.db() as db: assert portal.login(db,k,now,origin='192.0.2.1')==('limited',None)
+    with m.db() as db: assert portal.login(db,k,now,origin='192.0.2.2')[1]==a['id']
 
 
 def test_live_separates_counters_and_history(client):
