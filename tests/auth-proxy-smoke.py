@@ -4,6 +4,7 @@ import os
 import re
 import socket
 import ssl
+import sys
 import urllib.parse
 import urllib.request
 import urllib.error
@@ -37,14 +38,31 @@ with model.db() as c:
     rate_limit.clear_admin(c)
 print('Real Caddy proxy identity and header replacement: OK')
 
-# The admin allowlist is open in this fixture, while portal allows loopback only.
-for route in ('/portal','/portal/login','/portal/logout','/portal/language'):
+# First run explicitly restricts Caddy, second run verifies public defaults.
+if len(sys.argv)>1 and sys.argv[1]=='restricted':
+    for route in ('/portal','/portal/login','/portal/logout','/portal/language'):
+        try:
+            opener.open(f'https://{host}'+route,timeout=15)
+        except urllib.error.HTTPError as exc:
+            assert exc.code==403,(route,exc.code)
+        else:
+            raise AssertionError('Portal bypass: '+route)
+else:
+    with opener.open(f'https://{host}/portal',timeout=15) as response:
+        assert response.status==200
+    # Application policy may narrow public Caddy access, without altering admin.
+    import portal_access
+    with model.db() as c: portal_access.save(c,'192.0.2.0/24')
     try:
-        opener.open(f'https://{host}'+route,timeout=15)
-    except urllib.error.HTTPError as exc:
-        assert exc.code==403,(route,exc.code)
-    else:
-        raise AssertionError('Portal bypass: '+route)
+        req=urllib.request.Request(f'https://{host}/portal',headers={'X-NWV-Client-IP':'192.0.2.1'})
+        try: opener.open(req,timeout=15)
+        except urllib.error.HTTPError as exc: assert exc.code==403
+        else: raise AssertionError('Application portal policy bypass')
+        with opener.open(f'https://{host}/login',timeout=15) as response: assert response.status==200
+        with model.db() as c: portal_access.save(c,origin+'/32')
+        with opener.open(f'https://{host}/portal',timeout=15) as response: assert response.status==200
+    finally:
+        with model.db() as c: portal_access.save(c,'')
 with opener.open(f'https://{host}/static/style.css',timeout=15) as response:
     assert response.status==200
 print('Exclusive portal allowlist and shared admin assets: OK')

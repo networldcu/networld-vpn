@@ -105,6 +105,7 @@ PANEL_LOCAL_PORT=$PANEL_LOCAL_PORT
 PANEL_HTTPS_PORT=$PANEL_HTTPS_PORT
 NWV_TLS_MODE=$PROXY
 PANEL_ALLOWED_CIDRS=$PANEL_ALLOWED_CIDRS
+PANEL_PORTAL_ALLOWED_CIDRS=0.0.0.0/0 ::/0
 ENV
 if [[ ${MANUAL_ACME:-no} == yes ]]; then echo NWV_ACME_REQUESTED=yes >> .env; fi
 if [[ $PROXY == external ]]; then
@@ -245,7 +246,7 @@ if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then
   else echo 'Pi-hole: acceso SSH local / local SSH access'; fi
 fi
 printf 'WireGuard: %s:%s UDP\nVPN network: %s\nPortal: %s/portal\n' "$VPN_ENDPOINT" "$VPN_PORT" "$VPN_NETWORK" "$URL"
-echo "Portal: acceso restringido por PANEL_PORTAL_ALLOWED_CIDRS (ver docs/PORTAL.md) / restricted by portal CIDRs."
+echo "Portal: acceso público autenticado por defecto; restricciones en Ajustes / public authenticated access by default; restrictions in Settings."
 if [[ $PROXY == local ]]; then echo 'CA pública / Public CA: /opt/networld-vpn/tls-trust/root.crt (verify fingerprint before trusting)'; fi
 rm -f -- "$STATE"
 echo 'Despliegue finalizado; verificar HTTPS y clientes / Deployment finished; verify HTTPS and clients.'

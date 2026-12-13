@@ -27,6 +27,7 @@ LABELS={
  '2fa_disabled':('security','warning','2FA deshabilitado','2FA disabled'),
  '2fa_console_reset':('security','warning','2FA restablecido por consola','2FA reset from console'),
  'sessions_revoked':('security','info','Sesiones administrativas revocadas','Administrator sessions revoked'),
+ 'portal_access_change':('security','info','Política de acceso al portal modificada','Portal access policy changed'),
  'portal_issued':('security','info','Clave de acceso al portal emitida o regenerada','Portal access key issued or rotated'),
  'portal_revoked':('security','info','Acceso al portal revocado','Portal access revoked'),
  'auth_limits_console_reset':('security','info','Límites de autenticación restablecidos por consola','Authentication limits reset from console'),

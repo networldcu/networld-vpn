@@ -7,7 +7,7 @@ https://{$PANEL_DOMAIN}:443 {
     @allowed remote_ip {$PANEL_ALLOWED_CIDRS:0.0.0.0/0 ::/0}
     @portal {
         path /portal /portal/* /static/mark.svg /static/style.css /static/mark.png /static/favicon.ico /static/portal-live.js /delivery /static/delivery.js
-        remote_ip {$PANEL_PORTAL_ALLOWED_CIDRS:127.0.0.1/32 ::1/128}
+        remote_ip {$PANEL_PORTAL_ALLOWED_CIDRS:0.0.0.0/0 ::/0}
     }
     @portal_only path /portal /portal/*
     # Explicit route ordering: an unauthorized portal request cannot fall through to admin access.
