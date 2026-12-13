@@ -244,6 +244,8 @@ def stats():
         p=line.split('\t'); result[p[0]]={'allowed':p[3],'handshake':int(p[4]),'upload':int(p[5]),'download':int(p[6])}
     return {'public':run('wg','show','wg0','public-key'),'peers':result}
 
+accounting_state={'status':'unknown','since':None}
+
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         global desired
@@ -252,7 +254,8 @@ class Handler(socketserver.StreamRequestHandler):
             line=self.rfile.readline(1048577)
             if not line or len(line)>1048576: raise ValueError('request too large')
             req=json.loads(line)
-            if req=={'op':'stats'}: result={**stats(),'telemetry':telemetry.snapshot,'quota_snapshot':quota_snapshot}
+            if req=={'op':'accounting_status'}: result=dict(accounting_state)
+            elif req=={'op':'stats'}: result={**stats(),'telemetry':telemetry.snapshot,'quota_snapshot':quota_snapshot,'accounting':dict(accounting_state)}
             elif req=={'op':'pihole_status'}: result=pihole_status()
             elif req=={'op':'audit_events'}:
                 result={'events':quotas.events()}
@@ -298,14 +301,19 @@ class AccountingServer(socketserver.UnixStreamServer):
             try:
                 enforce()
                 telemetry.sample(stats()['peers'])
+                accounting_state.update(status='ok',since=None)
             except Exception as exc:
+                if accounting_state['status'] not in ('failed','fail_closed_error'): accounting_state['since']=int(time.time())
+                accounting_state['status']='failed'
                 telemetry.previous=None
                 telemetry.series.clear()
                 telemetry.snapshot={'ts':None,'rates':{},'series':[]}
                 print('traffic/quota sample failed:',type(exc).__name__,flush=True)
                 # Fail closed if accounting cannot be trusted. Retry on next sample.
                 try: apply([])
-                except Exception: print('fail-closed apply failed',flush=True)
+                except Exception:
+                    accounting_state['status']='fail_closed_error'
+                    print('fail-closed apply failed',flush=True)
 
 def stop(signum,frame):
     raise SystemExit(0)

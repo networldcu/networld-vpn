@@ -4,7 +4,7 @@ set -Eeuo pipefail
 [[ $EUID == 0 ]] || exit 1
 case ${1:-} in
   enable)
-    [[ -f /var/lib/networld-vpn/backup.passphrase ]] || { echo 'Configure passphrase first'; exit 1; }
+    [[ -f /var/lib/networld-vpn/backup.passphrase || -d /var/lib/networld-vpn/backup.recipient ]] || { echo 'Configure passphrase first'; exit 1; }
     read -rp 'Daily local time HH:MM [03:00]: ' hh; hh=${hh:-03:00}
     [[ $hh =~ ^([01][0-9]|2[0-3]):[0-5][0-9]$ ]] || exit 1
     read -rp 'Retention count [7]: ' keep; keep=${keep:-7}; [[ $keep =~ ^[1-9][0-9]{0,2}$ ]] || exit 1

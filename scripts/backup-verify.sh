@@ -5,6 +5,7 @@ umask 077
 [[ $EUID == 0 ]] || exit 1
 cd /opt/networld-vpn
 BASE=/var/lib/networld-vpn; EXPORT=$BASE/exports; KEY=$BASE/backup.passphrase
+if [[ -e $BASE/backup.recipient || -L $BASE/backup.recipient ]]; then echo "Public-key mode: decrypt and verify on the offline recovery device; this host has no private key." >&2; exit 1; fi
 [[ -f $KEY && ! -L $KEY && $(stat -c '%u:%a' "$KEY") == 0:600 ]] || { echo 'Backup passphrase not configured' >&2; exit 1; }
 exec 9>"$BASE/backup.lock"; flock -n 9 || { echo 'Backup operation running' >&2; exit 1; }
 TMP=$(mktemp -d "$BASE/verify.XXXXXXXX")

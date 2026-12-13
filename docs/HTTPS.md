@@ -67,3 +67,5 @@ Esto desactiva el socket y detiene una solicitud en curso, pero no elimina el ce
 R2 comprueba y normaliza los permisos del código del anfitrión al instalar, actualizar o habilitar el controlador. El plazo del TXT (15 minutos) se muestra en el panel; si expira, inicia una nueva solicitud. Si estás escribiendo la contraseña o el TOTP, no se recarga la página automáticamente. Los detalles de errores de rutas se registran en el journal del anfitrión; no se exponen claves ni credenciales.
 
 Para protección contra abuso y configuración segura de proxies, consulta [Autenticación](AUTENTICACION.md).
+
+Beta.13 aplica HSTS en Caddy automático, certificado personalizado y certificado manual. El modo CA privada temporal no lo fuerza, para no interferir en la recuperación de certificados. Si se usa un proxy externo, el administrador debe configurar allí HSTS cuando HTTPS esté estable. No se usa `includeSubDomains` ni preload. Caddy integrado elimina las capacidades Linux salvo NET_BIND_SERVICE; comprobar los cuatro modos y ACME en laboratorio.

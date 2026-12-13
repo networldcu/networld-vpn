@@ -25,3 +25,5 @@ bash scripts/verify.sh --strict 8>&- 9>&-
 ```
 
 Verifica navegación y DNS desde un peer de prueba y que no puede conectarse a servicios privados de prueba ni a la administración privada Pi-hole sin autorización. No consultes metadatos reales ni credenciales del proveedor como prueba. Usa un destino sintético y revisa contadores de DROP en el agente (`docker compose exec -T agent iptables -vnL FORWARD`).
+
+Beta.13 muestra una alerta crítica en el dashboard cuando falla el ciclo de contabilidad. Se mantiene el comportamiento fail-closed; si tampoco se logra aplicar el bloqueo, se indica explícitamente que no pudo confirmarse. No sustituye el monitoreo externo: si el agente no responde, el panel solo puede indicar indisponibilidad. La alerta se limpia cuando vuelve a completarse el ciclo con éxito.

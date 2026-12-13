@@ -98,9 +98,9 @@ def test_network_overlap_and_strict_pihole_policy():
     today=dt.date(2026,12,11)
     old=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.2',today)
     assert old['blocked'] and not old['temporary_exceptions']
-    current=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.12',today)
+    current=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.13',today)
     assert current['temporary_exceptions'] and not current['blocked']
-    pihole=G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.12',today)
+    pihole=G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.13',today)
     assert pihole['blocked'] and not pihole['temporary_exceptions']
     assert (ROOT/'security/pihole-image.txt').read_text().strip() in (ROOT/'pihole/Dockerfile').read_text()
     assert 'NWV_PIHOLE_IMAGE:?' in (ROOT/'compose.pihole.yml').read_text()

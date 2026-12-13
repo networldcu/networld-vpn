@@ -69,6 +69,8 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [caddy]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     security_opt: [no-new-privileges:true]
     environment:
       PANEL_DOMAIN: ${PANEL_DOMAIN:?required}
