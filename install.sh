@@ -245,6 +245,7 @@ if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then
   else echo 'Pi-hole: acceso SSH local / local SSH access'; fi
 fi
 printf 'WireGuard: %s:%s UDP\nVPN network: %s\nPortal: %s/portal\n' "$VPN_ENDPOINT" "$VPN_PORT" "$VPN_NETWORK" "$URL"
+echo "Portal: acceso restringido por PANEL_PORTAL_ALLOWED_CIDRS (ver docs/PORTAL.md) / restricted by portal CIDRs."
 if [[ $PROXY == local ]]; then echo 'CA pública / Public CA: /opt/networld-vpn/tls-trust/root.crt (verify fingerprint before trusting)'; fi
 rm -f -- "$STATE"
 echo 'Despliegue finalizado; verificar HTTPS y clientes / Deployment finished; verify HTTPS and clients.'

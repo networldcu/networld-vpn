@@ -16,6 +16,35 @@ trap cleanup EXIT
 curl --fail --silent --show-error --max-time 15 --cacert tls-trust/root.crt --resolve vpn.example.org:18443:127.0.0.1 https://vpn.example.org:18443/login >/dev/null
 # Actual TLS request through Caddy: verify client-supplied IP headers are overwritten.
 "${cmd[@]}" exec -T panel python - < tests/auth-proxy-smoke.py
+# Verify the inverse allowlists with a real TLS connection in the isolated CI stack.
+# Docker's "Started" does not guarantee that Caddy has opened its TLS listener.
+source tests/wait-ci-https.sh
+connection=(--cacert tls-trust/root.crt --resolve vpn.example.org:18443:127.0.0.1)
+probe=(curl --silent --show-error --max-time 10 "${connection[@]}" -o /dev/null -w '%{http_code}')
+PANEL_ALLOWED_CIDRS=192.0.2.0/24 PANEL_PORTAL_ALLOWED_CIDRS='0.0.0.0/0 ::/0' "${cmd[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 caddy
+nwv_ci_wait_https "${connection[@]}" https://vpn.example.org:18443/static/style.css
+[[ $("${probe[@]}" https://vpn.example.org:18443/portal) == 200 ]]
+[[ $("${probe[@]}" https://vpn.example.org:18443/static/style.css) == 200 ]]
+[[ $("${probe[@]}" https://vpn.example.org:18443/login) == 403 ]]
+echo 'Inverse portal/admin allowlists: OK'
+"${cmd[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 caddy
+nwv_ci_wait_https "${connection[@]}" https://vpn.example.org:18443/static/style.css
+[[ $("${probe[@]}" https://vpn.example.org:18443/login) == 200 ]]
+"${cmd[@]}" exec -T panel python - < tests/auth-proxy-smoke.py
+echo 'Original portal/admin allowlists restored: OK'
+# Exercise actual audited-image archive tool with a disposable volume and UID/mode preservation.
+source scripts/archive-helper.sh
+archive_id=$(docker inspect --format '{{.Image}}' "$("${cmd[@]}" ps -q agent)")
+archive_work=$(mktemp -d)
+archive_vol=$(docker volume create)
+archive_cleanup() { docker volume rm "$archive_vol" >/dev/null 2>&1 || true; sudo rm -rf -- "$archive_work"; cleanup; }
+trap archive_cleanup EXIT
+nwv_archive -v "$archive_vol:/target" --entrypoint /bin/sh "$archive_id" -ec 'printf fixture > /target/test; chown 10001:10001 /target/test; chmod 600 /target/test'
+nwv_archive -v "$archive_vol:/source:ro" -v "$archive_work:/out" --entrypoint /bin/tar "$archive_id" --numeric-owner -czf /out/fixture.tar.gz -C /source .
+nwv_archive -v "$archive_vol:/target" -v "$archive_work:/in:ro" --entrypoint /bin/sh "$archive_id" -ec 'rm /target/test; tar --numeric-owner -xzf /in/fixture.tar.gz -C /target; test "$(cat /target/test)" = fixture; test "$(stat -c %u:%g:%a /target/test)" = 10001:10001:600'
+docker volume rm "$archive_vol" >/dev/null
+sudo rm -rf -- "$archive_work"
+trap cleanup EXIT
 for svc in panel agent; do
   "${cmd[@]}" exec -T "$svc" python - "$svc" < scripts/maintenance-probe.py | python3 -c 'import json,sys;r=json.load(sys.stdin);assert r["integrity"] and r["permissions"] and r.get("totals_match",True)'
 done

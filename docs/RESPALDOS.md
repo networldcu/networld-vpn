@@ -26,3 +26,7 @@ bash scripts/restore-encrypted.sh /ruta/real/del/respaldo.tar.gz.gpg
 ```
 
 Confirma `RESTORE`, introduce la frase cuando se solicite y revisa el resultado. Comprueba `docker compose ps`, `bash scripts/verify.sh --strict`, DNS si corresponde y accesos de los clientes. Revoca credenciales antiguas cuando sea necesario. Prueba restauraciones en un clon antes de depender de ellas. Para revertir una actualización usa [Actualización](ACTUALIZACION.md), no este procedimiento indiscriminadamente.
+
+## Imagen auxiliar de archivos
+
+Desde beta.12, las copias frías, restauraciones, actualizaciones y rollback reutilizan el ID SHA-256 de la imagen local del contenedor agente existente, que en kits oficiales procede de una imagen auditada y fijada por digest. No descargan una imagen Alpine independiente. El auxiliar se ejecuta sin red, con `--pull never`, raíz de solo lectura, usuario root y capacidades limitadas para conservar propietarios y modos en los volúmenes. Si no existe un agente local o no están disponibles sus herramientas de archivo, la operación se detiene antes de parar servicios. Las pruebas de recuperación real siguen siendo imprescindibles. En una instalación construida desde fuente la identidad local es inmutable pero no representa una certificación de auditoría remota.

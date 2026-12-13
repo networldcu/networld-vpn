@@ -43,14 +43,15 @@ if [[ -f $TMP/caddy-data.tar.gz || -f $TMP/caddy-config.tar.gz ]]; then
     volumes+=("$v")
   done
 fi
-docker pull alpine:3.22
+source scripts/archive-helper.sh
+nwv_archive_prepare
 R=$(mktemp -d /root/networld-vpn-before-restore-XXXXXXXX)
 cp .env VERSION "$R/"
 trap 'echo "Recovery snapshot failed; restarting original stack" >&2; bash scripts/start-stack.sh --no-build --pull never --wait --wait-timeout 120 8>&- || true' ERR
 docker compose stop
 rm -f /var/lib/networld-vpn/exports/pihole-ca.crt
 for vol in "${volumes[@]}"; do
-  docker run --rm --network none -v "networld-vpn_${vol}:/source:ro" -v "$R:/out" alpine:3.22 tar -czf "/out/$vol.tar.gz" -C /source .
+  nwv_archive -v "networld-vpn_${vol}:/source:ro" -v "$R:/out" --entrypoint /bin/tar "$NWV_ARCHIVE_IMAGE" --numeric-owner -czf "/out/$vol.tar.gz" -C /source .
 done
 python3 scripts/validate-backup.py "$R/panel-data.tar.gz" "$R/agent-data.tar.gz"
 if [[ -f $R/pihole-data.tar.gz ]]; then python3 scripts/validate-backup.py --pihole "$R/pihole-data.tar.gz"; fi
@@ -59,7 +60,7 @@ for v in caddy-data caddy-config; do if [[ -f $R/$v.tar.gz ]]; then python3 scri
 trap 'echo "Restore interrupted; use pre-restore snapshot at $R" >&2' ERR
 printf 'Pre-restore recovery: %s/recovery.tar.gz\n' "$R"
 for vol in "${volumes[@]}"; do
-  docker run --rm --network none -v "networld-vpn_${vol}:/target" -v "$TMP:/in:ro" alpine:3.22 sh -ec 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} \; ; tar -xzf "/in/$1.tar.gz" -C /target' sh "$vol"
+  nwv_archive -v "networld-vpn_${vol}:/target" -v "$TMP:/in:ro" --entrypoint /bin/sh "$NWV_ARCHIVE_IMAGE" -ec 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} \; ; tar --numeric-owner -xzf "/in/$1.tar.gz" -C /target' sh "$vol"
 done
 # Clear one-time download capabilities before bringing up the panel.
 docker run --rm --network none -v networld-vpn_panel-data:/data --entrypoint python "$(docker compose images -q panel | head -n1)" -c 'import sqlite3; c=sqlite3.connect("/data/vpn.sqlite3"); c.execute("DELETE FROM delivery_links"); c.commit()'

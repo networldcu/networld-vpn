@@ -35,7 +35,11 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
     environment:
+      PYTHONDONTWRITEBYTECODE: '1'
       VPN_NETWORK: ${VPN_NETWORK:?required}
       VPN_ENDPOINT: ${VPN_ENDPOINT:?required}
       VPN_PORT: ${VPN_PORT:?required}
@@ -65,6 +69,7 @@ services:
     pull_policy: never
     restart: unless-stopped
     profiles: [caddy]
+    security_opt: [no-new-privileges:true]
     environment:
       PANEL_DOMAIN: ${PANEL_DOMAIN:?required}
       PANEL_ALLOWED_CIDRS: ${PANEL_ALLOWED_CIDRS:-0.0.0.0/0 ::/0}
