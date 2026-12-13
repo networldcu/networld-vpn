@@ -3,7 +3,7 @@ import datetime as dt
 import pytest
 from test_security067_r2 import G, POLICY, report, run
 
-BETA='0.7.0-beta.11'
+BETA='0.7.0-beta.12'
 
 @pytest.mark.parametrize('service',['panel','agent'])
 def test_reviewed_exceptions_for_current_beta(service):

@@ -42,7 +42,7 @@ def init():
         INSERT OR IGNORE INTO peer_history SELECT public,id,name FROM peers;""")
         c.executescript("""CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS quota_profiles(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL UNIQUE,policy TEXT NOT NULL);""")
-        for col,decl in [('category',"TEXT NOT NULL DEFAULT ''"),('expires','INTEGER NOT NULL DEFAULT 0'),('profile_id','INTEGER'),('dns_mode',"TEXT NOT NULL DEFAULT 'custom'"),('psk',"TEXT NOT NULL DEFAULT ''"),('acl',"TEXT NOT NULL DEFAULT ''")]:
+        for col,decl in [('category',"TEXT NOT NULL DEFAULT ''"),('expires','INTEGER NOT NULL DEFAULT 0'),('profile_id','INTEGER'),('dns_mode',"TEXT NOT NULL DEFAULT 'custom'"),('psk',"TEXT NOT NULL DEFAULT ''"),('acl',"TEXT NOT NULL DEFAULT ''"),('ipv6_protect','INTEGER NOT NULL DEFAULT 1')]:
             if col not in {r[1] for r in c.execute('PRAGMA table_info(peers)')}: c.execute(f'ALTER TABLE peers ADD COLUMN {col} {decl}')
         for col,decl in [('peer_name',"TEXT NOT NULL DEFAULT ''"),('actor',"TEXT NOT NULL DEFAULT ''"),('detail',"TEXT NOT NULL DEFAULT ''")]:
             if col not in {r[1] for r in c.execute('PRAGMA table_info(audit)')}: c.execute(f'ALTER TABLE audit ADD COLUMN {col} {decl}')
@@ -97,7 +97,7 @@ def effective_dns(peer):
         return str(SERVER)
     return peer['dns']
 
-COMMENT_DEFAULTS={'brand':'NETWORLD VPN','website':'https://networldcu.com','support':'','message':'','name':'1','date':'1','version':'1','dns':'1','portal':'1','qr':'1'}
+COMMENT_DEFAULTS={'brand':'NETWORLD VPN','website':'https://networldcu.com','support':'','message':'','name':'1','date':'1','version':'1','dns':'1','portal':'0','qr':'1'}
 COMMENT_LIMITS={'brand':80,'website':200,'support':100,'message':200}
 
 def comment_settings(c):
@@ -155,6 +155,16 @@ def pihole_admin_keys(c):
         return set(keys)
     except (ValueError,TypeError): return set()
 
+def replace_pihole_admin_key(c, old, new):
+    import json
+    row=c.execute("SELECT value FROM settings WHERE key='pihole_admin_keys'").fetchone()
+    if not row: return
+    try: keys=json.loads(row[0])
+    except (ValueError,TypeError): return
+    if not isinstance(keys,list) or len(keys)>50 or any(not isinstance(k,str) for k in keys) or old not in keys: return
+    c.execute("UPDATE settings SET value=? WHERE key='pihole_admin_keys'",(json.dumps(sorted({new if k==old else k for k in keys})),))
+
+
 def config(peer, server_public):
     private=cipher().decrypt(peer['private'].encode()).decode()
     lines=['[Interface]',f'PrivateKey = {private}',f"Address = {peer['ip']}/32"]
@@ -164,6 +174,9 @@ def config(peer, server_public):
     with db() as c: admin_access=peer['public'] in pihole_admin_keys(c) if 'public' in peer.keys() else False
     if (('dns_mode' in peer.keys() and peer['dns_mode']=='pihole') or admin_access) and not any(SERVER in ipaddress.IPv4Network(r.strip()) for r in routes.split(',')):
         routes+=f', {SERVER}/32'
+    # Route IPv6 into the tunnel only for full IPv4 tunnels. The server does not route IPv6.
+    if '0.0.0.0/0' in (r.strip() for r in routes.split(',')) and ('ipv6_protect' not in peer.keys() or peer['ipv6_protect']):
+        routes+=', ::/0'
     if peer['mtu']: lines.append(f"MTU = {peer['mtu']}")
     lines+=['','[Peer]',f'PublicKey = {server_public}',f'Endpoint = {ENDPOINT}:{PORT}',f"AllowedIPs = {routes}",f"PersistentKeepalive = {peer['keepalive']}"]
     if 'psk' in peer.keys() and peer['psk']: lines.insert(lines.index('[Peer]')+2,'PresharedKey = '+cipher().decrypt(peer['psk'].encode()).decode())

@@ -379,7 +379,7 @@ async def dashboard(req:Request,category:str='',page:int=1,qtext:str='',status:s
 
 @app.get('/peers/new')
 def new(req:Request):
-    require(req); return render(req,'edit.html',p={'name':'','description':'','ip':'','routes':'0.0.0.0/0','dns':m.DNS,'dns_mode':'pihole' if m.pihole_enabled() else 'default','mtu':'','keepalive':25,'category':'','expiry_value':''},pid=None,message='')
+    require(req); return render(req,'edit.html',p={'name':'','description':'','ip':'','routes':'0.0.0.0/0','ipv6_protect':1,'dns':m.DNS,'dns_mode':'pihole' if m.pihole_enabled() else 'default','mtu':'','keepalive':25,'category':'','expiry_value':''},pid=None,message='')
 
 @app.get('/peers/{pid}/edit')
 def edit(req:Request,pid:int):
@@ -401,12 +401,14 @@ async def save(req:Request):
                 c.execute('BEGIN IMMEDIATE'); vals=m.fields(c,f,current); dns_mode=m.dns_choice(f,current); psk,acl=m.peer_security(f,current)
                 category=str(f.get('category','')).strip(); expiry=str(f.get('expiry_value','')); expires=int(datetime.strptime(expiry,'%Y-%m-%dT%H:%M').replace(tzinfo=ZoneInfo(zone_name())).timestamp()) if expiry else 0
                 if len(category)>80 or expires<0: raise ValueError('invalid expiry/category')
+                ipv6_protect=str(f.get('ipv6_protect',current['ipv6_protect'] if current else 1))
+                if ipv6_protect not in ('0','1'): raise ValueError('invalid IPv6 setting')
                 if pid:
                     c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,pid)); c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,))
                     c.execute('UPDATE peers SET name=?,description=?,ip=?,routes=?,dns=?,mtu=?,keepalive=? WHERE id=?',(*vals,pid)); audit(c,'edit',pid); c.execute('UPDATE peer_history SET name=? WHERE peer_id=?',(vals[0],pid)); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,pid))
                 else:
                     private,public=m.keys(); cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public) VALUES(?,?,?,?,?,?,?,?,?)',(*vals,private,public)); audit(c,'create',cur.lastrowid); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,cur.lastrowid,vals[0])); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,cur.lastrowid)); c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,cur.lastrowid)); portal.issue(c,cur.lastrowid); audit(c,'portal_issued',cur.lastrowid)
-                c.execute('UPDATE peers SET psk=?,acl=? WHERE id=?',(psk,acl,pid or cur.lastrowid))
+                c.execute('UPDATE peers SET psk=?,acl=?,ipv6_protect=? WHERE id=?',(psk,acl,int(ipv6_protect),pid or cur.lastrowid))
         except (ValueError, sqlite3.IntegrityError):
             return render(req,'edit.html',p=dict(f),pid=pid,message=tr(req,'Datos no válidos o IP duplicada.','Invalid data or duplicate IP.'))
         await sync_message(req)
@@ -424,6 +426,9 @@ async def action(req:Request,pid:int):
                 portal.revoke(c,pid); c.execute('DELETE FROM peers WHERE id=?',(pid,))
             elif op=='rotate':
                 private,public=m.keys(); c.execute('UPDATE peers SET private=?,public=? WHERE id=?',(private,public,pid)); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,pid,old['name']))
+                if portal.enabled(c,pid):
+                    portal.issue(c,pid); audit(c,'portal_issued',pid)
+                m.replace_pihole_admin_key(c,old['public'],public)
             else: c.execute('UPDATE peers SET enabled=? WHERE id=?',(int(op=='enable'),pid))
             c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,)); audit(c,op,pid,name=old['name'])
         await sync_message(req)

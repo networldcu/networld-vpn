@@ -115,7 +115,8 @@ cp "$SRC/upgrade-compatibility.json" "$BACKUP/upgrade-compatibility.json"
 printf '%s\n' "$OLD" > "$BACKUP/source-version"
 printf '%s\n' "$NEW" > "$BACKUP/target-version"
 if ((revision)); then printf '%s\n' "$newrev" > "$BACKUP/target-revision"; printf '%s\n' "$oldrev" > "$BACKUP/source-revision"; fi
-docker pull alpine:3.22
+source "$SRC/scripts/archive-helper.sh"
+nwv_archive_prepare
 cp -a "$SRC"/. "$STAGE"/
 python3 "$SRC/scripts/normalize-host-code.py" "$STAGE"
 cp -p .env "$STAGE/.env"
@@ -146,7 +147,7 @@ trap snapshot_error ERR
 docker compose stop panel
 docker compose stop
 for vol in "${volumes[@]}"; do
-  docker run --rm --network none -v "networld-vpn_${vol}:/source:ro" -v "$BACKUP:/out" alpine:3.22 tar -czf "/out/$vol.tar.gz" -C /source .
+  nwv_archive -v "networld-vpn_${vol}:/source:ro" -v "$BACKUP:/out" --entrypoint /bin/tar "$NWV_ARCHIVE_IMAGE" --numeric-owner -czf "/out/$vol.tar.gz" -C /source .
   tar -tzf "$BACKUP/$vol.tar.gz" >/dev/null
 done
 # Preserve Caddy volumes, socket volume and all previous environment settings.

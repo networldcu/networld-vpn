@@ -49,7 +49,8 @@ def test_private_admin_authorization_by_key_and_split_route(client,monkeypatch):
             assert '10.20.0.0/24, 10.66.66.1/32' in client.get(f'/peers/{p["id"]}/download').text
             assert '10.20.0.0/24, 10.66.66.1/32' not in client.get(f'/peers/{q["id"]}/download').text
             client.post(f'/peers/{p["id"]}/action',data={'csrf':t,'action':'rotate','confirm':'yes'})
-            assert all('pihole_admin' not in x for x in app.desired())
+            assert len([x for x in app.desired() if x.get('pihole_admin')])==1
+            assert all(x['public']!=p['public'] for x in app.desired())
     finally:
         with m.db() as c: c.execute("DELETE FROM settings WHERE key='pihole_admin_keys'")
 

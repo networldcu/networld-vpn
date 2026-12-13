@@ -49,7 +49,8 @@ if grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' .env; then
   docker image inspect "$ref" >/dev/null
   volumes+=(pihole-data)
 elif grep -q '^COMPOSE_FILE=.*:compose\.pihole\.yml$' "$B/code/.env"; then echo 'Addon state changed; manual recovery required'; exit 1; fi
-docker pull alpine:3.22
+source scripts/archive-helper.sh
+nwv_archive_prepare
 trap 'echo "Recovery snapshot failed; restarting original stack" >&2; docker compose up -d --wait || true' ERR
 docker compose stop
 rm -f /var/lib/networld-vpn/exports/pihole-ca.crt
@@ -57,13 +58,13 @@ rm -f /var/lib/networld-vpn/exports/pihole-ca.crt
 R=/root/networld-vpn-before-rollback-$(date -u +%Y%m%dT%H%M%SZ)
 install -d -m 0700 "$R"
 for vol in "${volumes[@]}"; do
-  docker run --rm --network none -v "networld-vpn_${vol}:/source:ro" -v "$R:/out" alpine:3.22 tar -czf "/out/$vol.tar.gz" -C /source .
+  nwv_archive -v "networld-vpn_${vol}:/source:ro" -v "$R:/out" --entrypoint /bin/tar "$NWV_ARCHIVE_IMAGE" --numeric-owner -czf "/out/$vol.tar.gz" -C /source .
 done
 python3 "$(dirname "${BASH_SOURCE[0]}")/validate-backup.py" "$R/panel-data.tar.gz" "$R/agent-data.tar.gz"
 if [[ -f $R/pihole-data.tar.gz ]]; then python3 scripts/validate-backup.py --pihole "$R/pihole-data.tar.gz"; fi
 trap 'echo "Rollback interrupted; recovery directory: $R" >&2' ERR
 for vol in "${volumes[@]}"; do
-  docker run --rm --network none -v "networld-vpn_${vol}:/target" -v "$B:/in:ro" alpine:3.22 sh -ec 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} \; ; tar -xzf "/in/$1.tar.gz" -C /target' sh "$vol"
+  nwv_archive -v "networld-vpn_${vol}:/target" -v "$B:/in:ro" --entrypoint /bin/sh "$NWV_ARCHIVE_IMAGE" -ec 'find /target -mindepth 1 -maxdepth 1 -exec rm -rf -- {} \; ; tar --numeric-owner -xzf "/in/$1.tar.gz" -C /target' sh "$vol"
 done
 for svc in agent panel; do docker image tag "networld-vpn-$svc:rollback-$S" "networld-vpn-$svc:latest"; done
 cp scripts/start-stack.sh "$R/start-stack.sh"

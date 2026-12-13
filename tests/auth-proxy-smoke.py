@@ -6,6 +6,7 @@ import socket
 import ssl
 import urllib.parse
 import urllib.request
+import urllib.error
 import rate_limit
 import model
 
@@ -35,3 +36,15 @@ with model.db() as c:
     # Clean only the fixture's rate buckets. Never run this test on deployment.
     rate_limit.clear_admin(c)
 print('Real Caddy proxy identity and header replacement: OK')
+
+# The admin allowlist is open in this fixture, while portal allows loopback only.
+for route in ('/portal','/portal/login','/portal/logout','/portal/language'):
+    try:
+        opener.open(f'https://{host}'+route,timeout=15)
+    except urllib.error.HTTPError as exc:
+        assert exc.code==403,(route,exc.code)
+    else:
+        raise AssertionError('Portal bypass: '+route)
+with opener.open(f'https://{host}/static/style.css',timeout=15) as response:
+    assert response.status==200
+print('Exclusive portal allowlist and shared admin assets: OK')

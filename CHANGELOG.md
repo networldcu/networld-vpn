@@ -1,5 +1,14 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.12 R1
+
+- Full-tunnel IPv6 capture by default (IPv4 service only); explicit opt-out.
+- Rotate portal credentials and revoke sessions on WireGuard key rotation; preserve peer identity and Pi-hole authorization.
+- Omit portal secrets from configuration exports by default.
+- Enforce exclusive Caddy portal CIDR policy; preserve shared assets and temporary delivery access.
+- Reuse immutable existing agent image for cold backup, restore, upgrade and rollback; no additional registry pull.
+- Panel read-only root filesystem with bounded /tmp; Caddy no-new-privileges.
+
 ## 0.7.0-beta.11 R1
 
 - Isolate login, TOTP, reauthentication and portal rate limits; trust only verified proxy addresses.

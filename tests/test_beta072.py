@@ -20,7 +20,7 @@ def test_automatic_token_export_qr_and_revocation(client):
         assert key and key not in row['encrypted'] and key not in row['digest']
         assert row['digest']==app.portal.digest(key)
     response=client.get(f'/peers/{pid}/download'); assert response.status_code==200 and response.headers['cache-control']=='no-store'
-    assert '# Portal key: '+key in response.text and '# Portal: https://vpn.example.org/portal' in response.text
+    assert key not in response.text and '# Portal key:' not in response.text
     assert key in client.get(f'/peers/{pid}/config').text
     with patch.object(app.qrcode,'make',wraps=app.qrcode.make) as make:
         assert client.get(f'/peers/{pid}/qr').content.startswith(b'\x89PNG')
@@ -46,7 +46,7 @@ def test_modes_and_split_routes(client,monkeypatch):
     _,p=create(client,t,'pihole','Split'); pid=p['id']; assert p['routes']=='10.20.0.0/24'
     config=client.get(f'/peers/{pid}/download').text
     assert f'DNS = {m.SERVER}' in config and f'AllowedIPs = 10.20.0.0/24, {m.SERVER}/32' in config
-    _,full=create(client,t,'pihole','Full','0.0.0.0/0'); assert 'AllowedIPs = 0.0.0.0/0\n' in client.get(f"/peers/{full['id']}/download").text
+    _,full=create(client,t,'pihole','Full','0.0.0.0/0'); assert 'AllowedIPs = 0.0.0.0/0, ::/0\n' in client.get(f"/peers/{full['id']}/download").text
     _,default=create(client,t,'default','Default'); assert 'DNS = '+m.DNS in client.get(f"/peers/{default['id']}/download").text
     _,custom=create(client,t,'custom','Custom'); assert 'DNS = 9.9.9.9' in client.get(f"/peers/{custom['id']}/download").text
     with patch.object(app,'call',return_value={'udp':True,'tcp':True}):
@@ -98,9 +98,9 @@ def test_network_overlap_and_strict_pihole_policy():
     today=dt.date(2026,12,11)
     old=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.2',today)
     assert old['blocked'] and not old['temporary_exceptions']
-    current=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.11',today)
+    current=G.evaluate(report(),POLICY,'agent','amd64','0.7.0-beta.12',today)
     assert current['temporary_exceptions'] and not current['blocked']
-    pihole=G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.11',today)
+    pihole=G.evaluate(report(),POLICY,'pihole','amd64','0.7.0-beta.12',today)
     assert pihole['blocked'] and not pihole['temporary_exceptions']
     assert (ROOT/'security/pihole-image.txt').read_text().strip() in (ROOT/'pihole/Dockerfile').read_text()
     assert 'NWV_PIHOLE_IMAGE:?' in (ROOT/'compose.pihole.yml').read_text()
