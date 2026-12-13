@@ -2,6 +2,8 @@
 
 ## 0.7.0-beta.12 R1
 
+- Authenticated public portal by default; optional CIDR policy in Settings, independent of admin access.
+
 - Full-tunnel IPv6 capture by default (IPv4 service only); explicit opt-out.
 - Rotate portal credentials and revoke sessions on WireGuard key rotation; preserve peer identity and Pi-hole authorization.
 - Omit portal secrets from configuration exports by default.

@@ -20,6 +20,7 @@ import rate_limit
 import notifications
 import releases
 import portal
+import portal_access
 import peer_listing
 import events as event_meta
 from zoneinfo import available_timezones
@@ -136,12 +137,16 @@ templates.env.globals.update(release_label=RELEASE_LABEL, asset_version=ASSET_VE
 
 @app.middleware('http')
 async def headers(request,call_next):
-    r=await call_next(request)
+    is_portal=request.url.path=='/portal' or request.url.path.startswith('/portal/')
+    permitted=True
+    if is_portal:
+        with m.db() as c: permitted=portal_access.allowed(request,portal_access.read(c))
+    r=await call_next(request) if permitted else Response('Forbidden',status_code=403)
     if request.method=='POST': _history_cache.clear()
     for k,v in {'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Permissions-Policy':'camera=(), microphone=(), geolocation=()','Content-Security-Policy':"default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"}.items(): r.headers[k]=v
     # Read-only polling must not reissue a stale session cookie after logout or a settings change.
     if (request.url.path in ('/dashboard/live','/statistics/live') or request.url.path.endswith('/rates')) and 'set-cookie' in r.headers: del r.headers['set-cookie']
-    if request.url.path=='/portal' or request.url.path.startswith('/portal/'):
+    if is_portal:
         r.raw_headers=[(k,v) for k,v in r.raw_headers if not (k.lower()==b'set-cookie' and v.startswith(b'nwv_session='))]
     return r
 
@@ -937,8 +942,8 @@ def format_time(ts,zone):
 def settings(req:Request):
     require(req)
     with m.db() as c:
-        a=dict(account.get(c)); sessions=c.execute('SELECT token,created,expires FROM admin_sessions WHERE expires>? ORDER BY created DESC',(int(time.time()),)).fetchall(); remaining=c.execute('SELECT count(*) FROM recovery_codes').fetchone()[0]
-    return render(req,'settings.html',portal_config=m.portal_config(),thresholds=m.quota_thresholds(),zone=zone_name(),zone_mode=zone_mode(),host_zone=host_zone(),zones=sorted(available_timezones()),account=a,sessions=sessions,remaining=remaining,current_session=account.digest(req.session['sid']),fmt=format_time,message=req.session.pop('message',''))
+        portal_cidrs=portal_access.read(c); a=dict(account.get(c)); sessions=c.execute('SELECT token,created,expires FROM admin_sessions WHERE expires>? ORDER BY created DESC',(int(time.time()),)).fetchall(); remaining=c.execute('SELECT count(*) FROM recovery_codes').fetchone()[0]
+    return render(req,'settings.html',portal_cidrs=portal_cidrs,portal_config=m.portal_config(),thresholds=m.quota_thresholds(),zone=zone_name(),zone_mode=zone_mode(),host_zone=host_zone(),zones=sorted(available_timezones()),account=a,sessions=sessions,remaining=remaining,current_session=account.digest(req.session['sid']),fmt=format_time,message=req.session.pop('message',''))
 
 @app.get('/settings/config-files')
 def config_files(req:Request):
@@ -1077,6 +1082,18 @@ async def service_settings(req:Request):
     with m.db() as c:
         c.executemany('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[('portal_name',name),('portal_support',support),('portal_message',message),('quota_warning',str(warning)),('quota_critical',str(critical))]); audit(c,'service_settings')
     return redirect('/settings')
+
+@app.post('/settings/portal-access')
+async def save_portal_access(req:Request):
+    require(req); f=await checked(req)
+    try: value=portal_access.normalize(str(f.get('mode','')),str(f.get('cidrs','')))
+    except ValueError: raise HTTPException(400,'Invalid portal access policy')
+    with m.db() as c:
+        c.execute('BEGIN IMMEDIATE')
+        if not verify_current(c,req,str(f.get('current',''))):
+            flash(req,'Contraseña incorrecta o demasiados intentos.','Invalid password or too many attempts.'); return redirect('/settings')
+        portal_access.save(c,value); audit(c,'portal_access_change')
+    flash(req,'Política del portal guardada.','Portal access policy saved.'); return redirect('/settings')
 
 @app.post('/settings/zone')
 async def change_zone(req:Request):

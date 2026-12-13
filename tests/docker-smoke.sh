@@ -8,14 +8,14 @@ sudo install -d -m 0750 -o root -g 10001 /var/lib/networld-vpn/exports
 cmd=(docker compose -p nwv-ci -f docker-compose.yml -f compose.local.yml --env-file .env.example)
 cleanup() { "${cmd[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-"${cmd[@]}" up -d --no-build --wait --wait-timeout 150
+PANEL_PORTAL_ALLOWED_CIDRS='127.0.0.1/32 ::1/128' "${cmd[@]}" up -d --no-build --wait --wait-timeout 150
 "${cmd[@]}" exec -T agent wg show wg0 public-key >/dev/null
 "${cmd[@]}" exec -T panel python -c 'import app,sys; assert (app.VERSION,app.REVISION)==tuple(sys.argv[1:])' "$(cat VERSION)" "$(cat REVISION)"
 "${cmd[@]}" exec -T panel python -c 'import app,time; s=app.call("stats"); assert s["public"]; h=app.call("history",start=0,end=86400); assert "totals" in h; assert "policies" in app.call("quotas")'
 "${cmd[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > tls-trust/root.crt
 curl --fail --silent --show-error --max-time 15 --cacert tls-trust/root.crt --resolve vpn.example.org:18443:127.0.0.1 https://vpn.example.org:18443/login >/dev/null
 # Actual TLS request through Caddy: verify client-supplied IP headers are overwritten.
-"${cmd[@]}" exec -T panel python - < tests/auth-proxy-smoke.py
+"${cmd[@]}" exec -T panel python - restricted < tests/auth-proxy-smoke.py
 # Verify the inverse allowlists with a real TLS connection in the isolated CI stack.
 # Docker's "Started" does not guarantee that Caddy has opened its TLS listener.
 source tests/wait-ci-https.sh

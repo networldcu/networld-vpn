@@ -36,4 +36,4 @@ def test_official_namespace_and_portal_acl():
         if p.is_file() and not any(x.startswith('.') and x!='.github' for x in p.relative_to(root).parts) and '__pycache__' not in p.parts:
             assert forbidden not in p.read_text(errors='ignore'),str(p)
     for p in ['Caddyfile','Caddyfile.local','Caddyfile.custom']:
-        s=(root/p).read_text(); assert 'path /portal /portal/* /static/mark.svg /static/style.css' in s and 'PANEL_PORTAL_ALLOWED_CIDRS:127.0.0.1/32 ::1/128' in s and 'handle @allowed' in s
+        s=(root/p).read_text(); assert 'path /portal /portal/* /static/mark.svg /static/style.css' in s and 'PANEL_PORTAL_ALLOWED_CIDRS:0.0.0.0/0 ::/0' in s and 'handle @allowed' in s

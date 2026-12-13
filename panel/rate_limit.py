@@ -31,7 +31,7 @@ def _caddy_ips():
     except OSError: return set()
 
 
-def source(req):
+def client_address(req, *, verified=False):
     """Only a verified immediate proxy may supply a single literal IP.
 
     Uvicorn proxy headers stay disabled. Never trust an arbitrary XFF chain.
@@ -41,14 +41,20 @@ def source(req):
     peer=_ip(req.client.host if req.client else None)
     raw=req.headers.getlist('x-nwv-client-ip')
     claimed=_ip(raw[0]) if len(raw)==1 else None
+    mode=os.getenv('TLS_PROXY','external')
+    trusted=False
     if peer is not None and claimed is not None:
-        mode=os.getenv('TLS_PROXY','external')
         if mode in ('caddy','local','manual','custom'):
             trusted=peer in _caddy_ips()
         elif mode=='external':
             trusted=peer in {_ip(x) for x in os.getenv('NWV_EXTERNAL_PROXY_IPS','').split()}
-        else: trusted=False
-        if trusted: peer=claimed
+    if trusted and claimed is not None: return claimed
+    if verified: return None
+    return peer
+
+
+def source(req):
+    peer=client_address(req)
     if peer is None: return 'unknown'
     # IPv6 privacy addresses in a /64 must not create unlimited buckets.
     return str(ipaddress.ip_network((peer,64),strict=False)) if peer.version==6 else str(peer)
