@@ -26,6 +26,16 @@ def keys():
     public=base64.b64encode(k.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw)).decode()
     return cipher().encrypt(private.encode()).decode(),public
 
+def client_public_key(value):
+    """Canonical 32-byte X25519 public key; reject low-order keys."""
+    from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PublicKey
+    try:
+        raw=base64.b64decode(value,validate=True)
+        if len(raw)!=32 or base64.b64encode(raw).decode()!=value: raise ValueError('invalid public key')
+        X25519PrivateKey.generate().exchange(X25519PublicKey.from_public_bytes(raw))
+    except (ValueError,TypeError): raise ValueError('invalid public key') from None
+    return value
+
 def db():
     c=sqlite3.connect(DATA/'vpn.sqlite3',timeout=10); c.row_factory=sqlite3.Row
     c.execute('PRAGMA busy_timeout=10000'); return c
@@ -165,8 +175,9 @@ def replace_pihole_admin_key(c, old, new):
     c.execute("UPDATE settings SET value=? WHERE key='pihole_admin_keys'",(json.dumps(sorted({new if k==old else k for k in keys})),))
 
 
-def config(peer, server_public):
-    private=cipher().decrypt(peer['private'].encode()).decode()
+def config(peer, server_public, template=False):
+    if not peer['private'] and not template: raise ValueError('client-owned key: template only')
+    private=cipher().decrypt(peer['private'].encode()).decode() if peer['private'] else '<CLIENT_PRIVATE_KEY>'
     lines=['[Interface]',f'PrivateKey = {private}',f"Address = {peer['ip']}/32"]
     dns=effective_dns(peer)
     if dns: lines.append(f'DNS = {dns}')

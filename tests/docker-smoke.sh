@@ -10,6 +10,8 @@ cleanup() { "${cmd[@]}" down -v --remove-orphans >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 PANEL_PORTAL_ALLOWED_CIDRS='127.0.0.1/32 ::1/128' "${cmd[@]}" up -d --no-build --wait --wait-timeout 150
 "${cmd[@]}" exec -T agent wg show wg0 public-key >/dev/null
+docker inspect "$("${cmd[@]}" ps -q caddy)" | python3 -c 'import json,sys; c=json.load(sys.stdin)[0]["HostConfig"]; assert {x.removeprefix("CAP_") for x in c["CapDrop"]}=={"ALL"} and {x.removeprefix("CAP_") for x in c["CapAdd"]}=={"NET_BIND_SERVICE"} and any(x.replace("=",":")=="no-new-privileges:true" for x in c["SecurityOpt"])'
+"${cmd[@]}" exec -T panel python -c 'import app; s=app.call("accounting_status"); assert s["status"] in ("unknown","ok")'
 "${cmd[@]}" exec -T panel python -c 'import app,sys; assert (app.VERSION,app.REVISION)==tuple(sys.argv[1:])' "$(cat VERSION)" "$(cat REVISION)"
 "${cmd[@]}" exec -T panel python -c 'import app,time; s=app.call("stats"); assert s["public"]; h=app.call("history",start=0,end=86400); assert "totals" in h; assert "policies" in app.call("quotas")'
 "${cmd[@]}" exec -T caddy cat /data/caddy/pki/authorities/local/root.crt > tls-trust/root.crt

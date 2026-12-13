@@ -17,7 +17,8 @@ jobs:
             tests/test_beta073_r1.py::test_broker_invokes_only_password_script \
             tests/test_beta074_r1.py::test_ca_export_preserves_previous_on_failure \
             tests/test_beta074_r3.py::test_live_database_owner_identity \
-            tests/test_beta074_r3.py::test_live_database_owner_private_helper_path
+            tests/test_beta074_r3.py::test_live_database_owner_private_helper_path \
+            tests/test_beta083_security.py::test_public_backup_no_private_on_host
       - name: Shell syntax
         if: ${{ !cancelled() }}
         run: find . -name '*.sh' -print0 | xargs -0 -n1 bash -n

@@ -68,7 +68,7 @@ def maintenance(data,root=Path('/exports')):
             if age>=0: report['backup_age_hours']=int(age//3600)
     verified=read_export('backup-verify.json',root)
     report['backup_verify']=None
-    if isinstance(verified,dict) and verified.get('status') in ('ok','failed') and utc(verified.get('utc')):
+    if isinstance(verified,dict) and verified.get('status') in ('ok','failed','offline_required') and utc(verified.get('utc')):
         report['backup_verify']={'status':verified['status'],'utc':utc(verified['utc'])}
     check=read_export('maintenance.json',root)
     if isinstance(check,dict) and utc(check.get('utc')):

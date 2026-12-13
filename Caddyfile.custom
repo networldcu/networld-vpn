@@ -29,5 +29,8 @@ https://{$PANEL_DOMAIN}:443 {
             respond "Forbidden" 403
         }
     }
-    header -Server
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        -Server
+    }
 }

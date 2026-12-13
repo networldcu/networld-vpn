@@ -1,5 +1,13 @@
 # NETWORLD VPN — notas de versión
 
+## 0.7.0-beta.13 R1
+
+- Add optional client-owned WireGuard public keys; never export a client private key from the server.
+- Add opt-in offline-recipient OpenPGP backup encryption, preserving symmetric backups.
+- Limit Caddy capabilities and extend HSTS to custom/manual TLS modes.
+- Surface accounting fail-closed alerts in the dashboard.
+- Add offline signed release manifest procedure; signing requires the NETWORLD operator's independent key.
+
 ## 0.7.0-beta.12 R1
 
 - Authenticated public portal by default; optional CIDR policy in Settings, independent of admin access.

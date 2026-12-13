@@ -3,6 +3,7 @@ set -Eeuo pipefail
 [[ $EUID == 0 ]] || exit 1
 case ${1:-} in
  enable)
+  [[ ! -e /var/lib/networld-vpn/backup.recipient && ! -L /var/lib/networld-vpn/backup.recipient ]] || { echo "Public-key mode: verify offline"; exit 1; }
   [[ -f /var/lib/networld-vpn/backup.passphrase ]] || { echo 'Configure encrypted backup first'; exit 1; }
   cat >/etc/systemd/system/networld-vpn-backup-verify.service <<'UNIT'
 [Unit]

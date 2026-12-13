@@ -20,6 +20,24 @@ BASE=https://github.com/networldcu/networld-vpn/releases/download/v$VERSION
 TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
 cd "$TMP"
 for f in "$NAME" "$NAME.sha256"; do curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 15 --max-time 300 "$BASE/$f" -o "$f"; done
+# Optional independently anchored signed manifest. Never trust a key fetched from this release.
+if [[ -n ${NWV_RELEASE_KEYRING:-} ]]; then
+  [[ $NWV_RELEASE_KEYRING = /* && -f $NWV_RELEASE_KEYRING ]] || { echo 'Independent absolute keyring path required'; exit 1; }
+  command -v gpgv >/dev/null || { echo 'Install gpgv first'; exit 1; }
+  manifest="networld-vpn-$VERSION.signed.sha256"
+  for f in "$manifest" "$manifest.sig"; do curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 15 --max-time 300 "$BASE/$f" -o "$f"; done
+  mkdir -m 700 "$TMP/verify-home"
+  gpgv --homedir "$TMP/verify-home" --keyring "$NWV_RELEASE_KEYRING" "$manifest.sig" "$manifest"
+  python3 - "$manifest" "$NAME" <<'VERIFY'
+import hashlib,pathlib,re,sys
+manifest,name=sys.argv[1:]; lines=pathlib.Path(manifest).read_text().splitlines(); expected=[name,name+'.sha256',name.removesuffix('.zip')+'.bootstrap.sh',name.removesuffix('.zip')+'.security-report.zip']
+if len(lines)!=len(expected): sys.exit('Invalid signed manifest')
+for line,filename in zip(lines,expected):
+    if not re.fullmatch(r'[0-9a-f]{64}  '+re.escape(filename),line): sys.exit('Invalid signed manifest entry')
+    if filename in (name,name+'.sha256') and hashlib.sha256(pathlib.Path(filename).read_bytes()).hexdigest()!=line[:64]: sys.exit('Signed asset mismatch')
+VERIFY
+  echo 'Signed ZIP verified with independently supplied keyring.'
+fi
 EXPECTED=$(awk 'NR==1 {print $1}' "$NAME.sha256")
 [[ $EXPECTED =~ ^[a-fA-F0-9]{64}$ ]] || exit 1
 printf '%s  %s\n' "$EXPECTED" "$NAME" | sha256sum -c -

@@ -337,6 +337,10 @@ async def dashboard(req:Request,category:str='',page:int=1,qtext:str='',status:s
     if is_peers and category and not sql_page: rows=[p for p in rows if p['category']==category]
     try: state=await asyncio.to_thread(call,'stats')
     except (OSError,ValueError,RuntimeError): state=None
+    accounting=state.get('accounting',{}) if state else {}
+    if state is None:
+        try: accounting=await asyncio.to_thread(call,'accounting_status')
+        except (OSError,ValueError,RuntimeError,KeyError): accounting={}
     hist=await history_data(7,zone=zone_name(),cache=live)
     q={}; quota_known=False
     if req.url.path=='/peers':
@@ -380,7 +384,7 @@ async def dashboard(req:Request,category:str='',page:int=1,qtext:str='',status:s
         elif sort=='ip': rows.sort(key=lambda p:tuple(map(int,p['ip'].split('.'))))
         else: sort='name'; rows.sort(key=lambda p:(p['name'].casefold(),p['id']))
         rows,pager=paginate(rows,page,dict(category=category,qtext=qtext,status=status,dns_mode=dns_mode,sort=sort))
-    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,pager=pager,quota_known=quota_known,categories=categories,category=category,qtext=qtext,status=status,dns_mode=dns_mode,sort=sort,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=False,dashboard_live=req.url.path=='/',metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
+    return render(req,'dashboard_data.html' if live else ('peers.html' if req.url.path=='/peers' else 'dashboard.html'),peers=rows,pager=pager,quota_known=quota_known,categories=categories,category=category,qtext=qtext,status=status,dns_mode=dns_mode,sort=sort,online=state is not None,unexpected=unexpected,up=human(hist['up']) if hist else '—',down=human(hist['down']) if hist else '—',recent=recent,message='' if live else req.session.pop('message',''),network=str(m.NETWORK),endpoint=f'{m.ENDPOINT}:{m.PORT}',hist=hist,zone=zone_name(),refresh=False,dashboard_live=req.url.path=='/',accounting_status=accounting.get('status') if isinstance(accounting,dict) else None,metrics=monitor.metrics(),quota_summary=quota_summary,human=human,telemetry_fresh=fresh,history_fresh=history_fresh,telemetry_time=format_time(ts,zone_name()) if ts else '—',total_rate=total_rate,series=series,chart_max=chart_max,fmt=format_time,raw_up=sum(p['raw_up'] or 0 for p in rows),raw_down=sum(p['raw_down'] or 0 for p in rows))
 
 @app.get('/peers/new')
 def new(req:Request):
@@ -408,11 +412,22 @@ async def save(req:Request):
                 if len(category)>80 or expires<0: raise ValueError('invalid expiry/category')
                 ipv6_protect=str(f.get('ipv6_protect',current['ipv6_protect'] if current else 1))
                 if ipv6_protect not in ('0','1'): raise ValueError('invalid IPv6 setting')
+                supplied=str(f.get('client_public','')).strip()
+                if supplied:
+                    supplied=m.client_public_key(supplied)
+                    if not current or supplied!=current['public']:
+                        if c.execute('SELECT 1 FROM peer_history WHERE public=?',(supplied,)).fetchone(): raise ValueError('public key already used')
                 if pid:
+                    if supplied and current['private']: raise ValueError('cannot change key ownership by editing')
+                    if supplied and supplied!=current['public']:
+                        c.execute('UPDATE peers SET public=? WHERE id=?',(supplied,pid))
+                        c.execute('INSERT INTO peer_history VALUES(?,?,?)',(supplied,pid,vals[0]))
+                        if portal.enabled(c,pid): portal.issue(c,pid); audit(c,'portal_issued',pid)
+                        m.replace_pihole_admin_key(c,current['public'],supplied); audit(c,'rotate',pid)
                     c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,pid)); c.execute('DELETE FROM delivery_links WHERE pid=?',(pid,))
                     c.execute('UPDATE peers SET name=?,description=?,ip=?,routes=?,dns=?,mtu=?,keepalive=? WHERE id=?',(*vals,pid)); audit(c,'edit',pid); c.execute('UPDATE peer_history SET name=? WHERE peer_id=?',(vals[0],pid)); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,pid))
                 else:
-                    private,public=m.keys(); cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public) VALUES(?,?,?,?,?,?,?,?,?)',(*vals,private,public)); audit(c,'create',cur.lastrowid); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,cur.lastrowid,vals[0])); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,cur.lastrowid)); c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,cur.lastrowid)); portal.issue(c,cur.lastrowid); audit(c,'portal_issued',cur.lastrowid)
+                    private,public=('',supplied) if supplied else m.keys(); cur=c.execute('INSERT INTO peers(name,description,ip,routes,dns,mtu,keepalive,private,public) VALUES(?,?,?,?,?,?,?,?,?)',(*vals,private,public)); audit(c,'create',cur.lastrowid); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,cur.lastrowid,vals[0])); c.execute('UPDATE peers SET category=?,expires=? WHERE id=?',(category,expires,cur.lastrowid)); c.execute('UPDATE peers SET dns_mode=? WHERE id=?',(dns_mode,cur.lastrowid)); portal.issue(c,cur.lastrowid); audit(c,'portal_issued',cur.lastrowid)
                 c.execute('UPDATE peers SET psk=?,acl=?,ipv6_protect=? WHERE id=?',(psk,acl,int(ipv6_protect),pid or cur.lastrowid))
         except (ValueError, sqlite3.IntegrityError):
             return render(req,'edit.html',p=dict(f),pid=pid,message=tr(req,'Datos no válidos o IP duplicada.','Invalid data or duplicate IP.'))
@@ -430,6 +445,7 @@ async def action(req:Request,pid:int):
             if op=='delete':
                 portal.revoke(c,pid); c.execute('DELETE FROM peers WHERE id=?',(pid,))
             elif op=='rotate':
+                if not old['private']: raise HTTPException(409,'Client-owned key: replace public key in Edit')
                 private,public=m.keys(); c.execute('UPDATE peers SET private=?,public=? WHERE id=?',(private,public,pid)); c.execute('INSERT INTO peer_history VALUES(?,?,?)',(public,pid,old['name']))
                 if portal.enabled(c,pid):
                     portal.issue(c,pid); audit(c,'portal_issued',pid)
@@ -559,15 +575,16 @@ async def view_config(req:Request,pid:int):
         key=portal.recover(c,pid); enabled=portal.enabled(c,pid)
     return render(req,'config.html',p=p,portal_key=key,portal_enabled=enabled,portal_url=portal_url())
 
-async def exported(pid,for_qr=False):
+async def exported(pid,for_qr=False,template=False):
     peer(pid)
     try: state=await asyncio.to_thread(call,'stats')
     except (OSError,ValueError,RuntimeError): raise HTTPException(503,'Agent unavailable')
     with m.db() as c:
         p=c.execute('SELECT * FROM peers WHERE id=?',(pid,)).fetchone()
         if not p: raise HTTPException(404,'Peer not found')
-        settings=m.comment_settings(c); key=portal.recover(c,pid)
-        try: return m.comment_header(p,settings,portal_url(),key,RELEASE_LABEL,for_qr)+m.config(p,state['public'])
+        if not p['private'] and (not template or for_qr): raise HTTPException(409,'Client-owned key: template only')
+        settings=m.comment_settings(c); key=portal.recover(c,pid) if p['private'] else None
+        try: return m.comment_header(p,settings,portal_url(),key,RELEASE_LABEL,for_qr)+m.config(p,state['public'],template=template)
         except ValueError: raise HTTPException(409,'Configured DNS unavailable; edit peer or enable Pi-hole')
 
 @app.post('/peers/{pid}/delivery')
@@ -612,8 +629,9 @@ async def delivery_redeem(req:Request):
 
 @app.get('/peers/{pid}/download')
 async def download(req:Request,pid:int):
-    require(req); cfg=await exported(pid)
-    return Response(cfg,media_type='application/octet-stream',headers={'Content-Disposition':f'attachment; filename="peer-{pid}.conf"'})
+    require(req); p=peer(pid); external=not p['private']; cfg=await exported(pid,template=external)
+    suffix='.conf.template' if external else '.conf'
+    return Response(cfg,media_type='application/octet-stream',headers={'Content-Disposition':f'attachment; filename="peer-{pid}{suffix}"'})
 
 @app.get('/peers/{pid}/qr')
 async def qr(req:Request,pid:int):
