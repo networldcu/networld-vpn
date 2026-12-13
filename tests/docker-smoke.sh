@@ -17,12 +17,21 @@ curl --fail --silent --show-error --max-time 15 --cacert tls-trust/root.crt --re
 # Actual TLS request through Caddy: verify client-supplied IP headers are overwritten.
 "${cmd[@]}" exec -T panel python - < tests/auth-proxy-smoke.py
 # Verify the inverse allowlists with a real TLS connection in the isolated CI stack.
-PANEL_ALLOWED_CIDRS=192.0.2.0/24 PANEL_PORTAL_ALLOWED_CIDRS='0.0.0.0/0 ::/0' "${cmd[@]}" up -d --no-build --no-deps --force-recreate caddy
-probe=(curl --silent --show-error --retry 8 --retry-connrefused --retry-delay 1 --max-time 10 --cacert tls-trust/root.crt --resolve vpn.example.org:18443:127.0.0.1 -o /dev/null -w '%{http_code}')
+# Docker's "Started" does not guarantee that Caddy has opened its TLS listener.
+source tests/wait-ci-https.sh
+connection=(--cacert tls-trust/root.crt --resolve vpn.example.org:18443:127.0.0.1)
+probe=(curl --silent --show-error --max-time 10 "${connection[@]}" -o /dev/null -w '%{http_code}')
+PANEL_ALLOWED_CIDRS=192.0.2.0/24 PANEL_PORTAL_ALLOWED_CIDRS='0.0.0.0/0 ::/0' "${cmd[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 caddy
+nwv_ci_wait_https "${connection[@]}" https://vpn.example.org:18443/static/style.css
 [[ $("${probe[@]}" https://vpn.example.org:18443/portal) == 200 ]]
 [[ $("${probe[@]}" https://vpn.example.org:18443/static/style.css) == 200 ]]
 [[ $("${probe[@]}" https://vpn.example.org:18443/login) == 403 ]]
-"${cmd[@]}" up -d --no-build --no-deps --force-recreate caddy
+echo 'Inverse portal/admin allowlists: OK'
+"${cmd[@]}" up -d --no-build --no-deps --force-recreate --wait --wait-timeout 120 caddy
+nwv_ci_wait_https "${connection[@]}" https://vpn.example.org:18443/static/style.css
+[[ $("${probe[@]}" https://vpn.example.org:18443/login) == 200 ]]
+"${cmd[@]}" exec -T panel python - < tests/auth-proxy-smoke.py
+echo 'Original portal/admin allowlists restored: OK'
 # Exercise actual audited-image archive tool with a disposable volume and UID/mode preservation.
 source scripts/archive-helper.sh
 archive_id=$(docker inspect --format '{{.Image}}' "$("${cmd[@]}" ps -q agent)")
