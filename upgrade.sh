@@ -14,6 +14,8 @@ SRC=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 DEST=/opt/networld-vpn
 [[ $EUID == 0 && $SRC != "$DEST" && -f $DEST/.env && -f $SRC/VERSION ]] || { echo 'Run as root from extracted kit, with existing installation'; exit 1; }
 OLD=$(cat "$DEST/VERSION"); NEW=$(cat "$SRC/VERSION")
+source "$SRC/scripts/require-release.sh"
+nwv_require_release "$SRC" "$NEW"
 revision=0
 if [[ ${1:-} == --revision ]]; then
   [[ $# == 1 && $OLD == "$NEW" ]] || exit 1

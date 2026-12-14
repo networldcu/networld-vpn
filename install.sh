@@ -26,6 +26,10 @@ else
   [[ ! -e $DEST && ! -L $DEST ]] || { echo "$DEST ya existe; no se sobrescribe / already exists; not overwritten. Partial installation / Instalación pendiente: bash $DEST/install.sh --resume"; exit 1; }
   [[ ! -e $SRC/.env && ! -e $SRC/.install-pending ]] || { echo 'Source kit contains deployment state; use clean kit'; exit 1; }
 fi
+if (( ! RESUME )); then
+  source "$SRC/scripts/require-release.sh"
+  nwv_require_release "$SRC" "$NWV_VERSION"
+fi
 source "$SRC/scripts/install-credentials.sh"
 unset COMPOSE_FILE COMPOSE_PROFILES COMPOSE_PROJECT_NAME NWV_PROTECTED_DESTINATIONS
 write_state() {
