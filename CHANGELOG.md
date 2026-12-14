@@ -1,3 +1,11 @@
+# 0.7.0-beta.14 · R1 (candidato)
+
+- Firma OpenPGP obligatoria y huella fijada para los kits oficiales.
+- Comprobación de todos los assets y del árbol extraído antes de instalación/actualización.
+- Rechazo de downgrade en actualizaciones normales; rollback local existente conservado.
+- Releases en borrador sin reemplazo automático de assets; publicación manual tras firma.
+- Panel solo anuncia candidatos con los seis assets; no ejecuta código descargado.
+
 # NETWORLD VPN — notas de versión
 
 ## 0.7.0-beta.13 R1

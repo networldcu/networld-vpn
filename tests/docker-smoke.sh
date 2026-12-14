@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-[[ ${GITHUB_ACTIONS:-} == true && ${GITHUB_REPOSITORY:-} == networldcu/networld-vpn && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || { echo 'Only GitHub-hosted project CI'; exit 1; }
+[[ ${GITHUB_ACTIONS:-} == true && ( ${GITHUB_REPOSITORY:-} == networldcu/networld-vpn || ${GITHUB_REPOSITORY:-} == networldcu/networld-vpn-dev ) && ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || { echo 'Only GitHub-hosted project CI'; exit 1; }
 cd "$(dirname "$0")/.."
 export COMPOSE_PROFILES=caddy NWV_TLS_MODE=local PANEL_HTTPS_PORT=18443 VPN_PORT=51821
 mkdir -p tls-trust

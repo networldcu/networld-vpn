@@ -12,6 +12,12 @@ COPY panel/static/ static/
 RUN python -m pip check && python -m pip uninstall -y pip \
     && python -c "import importlib.util, importlib.metadata, pathlib, shutil, sysconfig; shutil.rmtree(pathlib.Path(sysconfig.get_path('stdlib')) / 'ensurepip'); assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('ensurepip') is None; assert not (pathlib.Path(sysconfig.get_path('purelib')) / 'pip').exists(); assert importlib.metadata.version('setuptools') == '84.2.1'"
 RUN python -c "import fastapi, starlette, uvicorn, jinja2, python_multipart, cryptography, argon2, qrcode, PIL, itsdangerous, sqlite3"
+# Normalize application permissions regardless of source umask.
+RUN chmod 0755 /app \
+    && find /app -type d -exec chmod 0755 {} + \
+    && find /app -type f -exec chmod 0644 {} +
+
 USER 10001:10001
+RUN python -c "import os,pathlib; paths=[pathlib.Path('/app'), *pathlib.Path('/app').rglob('*')]; assert all(os.access(p, os.R_OK) and not os.access(p, os.W_OK) and (not p.is_dir() or os.access(p, os.X_OK)) for p in paths)"
 ENV PYTHONUNBUFFERED=1
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log", "--no-proxy-headers"]

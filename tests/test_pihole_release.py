@@ -57,9 +57,12 @@ def test_pending_upgrade_preflight(tmp_path,phase,addon,expected):
     shutil.copytree(ROOT/'scripts',src/'scripts');shutil.copytree(ROOT/'pihole',src/'pihole');(src/'release-images.json').write_text(json.dumps(manifest(src)))
     (dest/'VERSION').write_text('0.7.0-beta.5\n');(dest/'REVISION').write_text('R2\n');(dest/'.env').write_text('COMPOSE_FILE=docker-compose.yml'+(':compose.pihole.yml' if addon else '')+'\n');state=dest/'.install-pending';state.write_text(phase+'\nyes\nyes\nyes\n');state.chmod(0o600)
     script=(ROOT/'upgrade.sh').read_text().replace('DEST=/opt/networld-vpn',f'DEST={dest}').replace('[[ $EUID == 0 ]]','true').replace('$EUID == 0 && ','').replace('== 0:600',f'== {os.getuid()}:600').replace('/run/lock/networld-vpn-install.lock',str(tmp_path/'install.lock')).replace('/run/lock/networld-vpn-maintenance.lock',str(tmp_path/'maint.lock'))
+    # Isolate the existing migration preflight test from release authentication;
+    # actual signature/tree verification is covered by test_beta14_signed_distribution.py.
+    (src/'bootstrap.sh').write_text('#!/bin/bash\n[[ $1 == --verify-tree ]]\n')
     (src/'upgrade.sh').write_text(script);docker=bin/'docker';docker.write_text('#!/bin/bash\ncase "$*" in *"compose ps --status running -q "*) echo id;; esac\nexit 0\n');docker.chmod(0o755)
     systemctl=bin/'systemctl';systemctl.write_text('#!/bin/bash\nexit 3\n');systemctl.chmod(0o755)
-    env={**os.environ,'PATH':str(bin)+':'+os.environ['PATH']};result=subprocess.run(['bash',str(src/'upgrade.sh'),'--revision'],input='CANCEL\n',capture_output=True,text=True,env=env,timeout=10)
+    env={**os.environ,'PATH':str(bin)+':'+os.environ['PATH'],'NWV_RELEASE_BUNDLE':str(tmp_path)};result=subprocess.run(['bash',str(src/'upgrade.sh'),'--revision'],input='CANCEL\n',capture_output=True,text=True,env=env,timeout=10)
     assert result.returncode!=0
     assert ('Pending Pi-hole phase will be preserved' in result.stdout)==expected
     assert state.read_text().startswith(phase) and (dest/'REVISION').read_text().strip()=='R2'

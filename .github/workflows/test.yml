@@ -11,14 +11,17 @@ jobs:
       - run: pip install -r panel/requirements.txt pytest httpx
       - run: python -m pytest -q tests
       - name: Exercise root-only tests in isolated hosted runner
-        if: ${{ !cancelled() && github.repository == 'networldcu/networld-vpn' && runner.environment == 'github-hosted' }}
+        if: ${{ !cancelled() && (github.repository == 'networldcu/networld-vpn' || github.repository == 'networldcu/networld-vpn-dev') && runner.environment == 'github-hosted' }}
         run: |
+          command -v gpg
+          command -v gpgv
           sudo "$(command -v python)" -m pytest -q \
             tests/test_beta073_r1.py::test_broker_invokes_only_password_script \
             tests/test_beta074_r1.py::test_ca_export_preserves_previous_on_failure \
             tests/test_beta074_r3.py::test_live_database_owner_identity \
             tests/test_beta074_r3.py::test_live_database_owner_private_helper_path \
-            tests/test_beta083_security.py::test_public_backup_no_private_on_host
+            tests/test_beta083_security.py::test_public_backup_no_private_on_host \
+            tests/test_beta14_signed_distribution.py::test_bootstrap_offline_bundle_stops_before_action
       - name: Shell syntax
         if: ${{ !cancelled() }}
         run: find . -name '*.sh' -print0 | xargs -0 -n1 bash -n
@@ -31,12 +34,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: bash tests/compose-check.sh
+      - name: Reproduce restrictive LAB source permissions
+        run: |
+          find panel -type d -exec chmod 0700 {} +
+          find panel -type f -exec chmod 0600 {} +
+          chmod 0600 VERSION REVISION
+          test "$(stat -c %a panel/app.py)" = 600
       - run: cp .env.example .env && docker compose config --quiet && docker compose build
       - name: Real container smoke test
-        if: github.repository == 'networldcu/networld-vpn'
+        if: (github.repository == 'networldcu/networld-vpn' || github.repository == 'networldcu/networld-vpn-dev')
         run: bash tests/docker-smoke.sh
   browser:
-    if: github.repository == 'networldcu/networld-vpn'
+    if: (github.repository == 'networldcu/networld-vpn' || github.repository == 'networldcu/networld-vpn-dev')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

@@ -15,14 +15,11 @@ Los peers tienen salida a Internet público únicamente. Se bloquean destinos RF
 
 ## 2. Instalar
 
-En el servidor, ejecuta (si falta `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`):
+En el servidor, sigue la guía de firmas antes de ejecutar cualquier código descargado:
 
-```bash
-curl -fL https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.13/networld-vpn-0.7.0-beta.13.bootstrap.sh -o networld-vpn-install.sh &&
-sudo bash networld-vpn-install.sh 0.7.0-beta.13 install
-```
+[Verificación obligatoria y ejecución del bootstrap](FIRMAS.md)
 
-El bootstrap descarga la distribución oficial, comprueba su SHA-256 y pide escribir `PROCEED`. El checksum verifica integridad, no constituye una firma independiente.
+El bootstrap exige una firma válida, comprueba los cuatro assets y pide escribir `PROCEED`. Autentica primero el bootstrap por el canal independiente.
 
 Si Docker no existe, responde `s` a la pregunta de instalación automática. Se instala desde el repositorio oficial de Docker, se inicia el servicio y se verifica Compose; si respondes `n` o pulsas Enter se cancela sin desplegar NETWORLD VPN. Si hay conflictos de paquetes o el servicio no responde, se detiene con un error; no elimina paquetes ni reemplaza instalaciones Docker existentes. El asistente conserva las confirmaciones de configuración y Pi-hole opcional.
 

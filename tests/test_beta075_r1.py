@@ -62,6 +62,7 @@ def installer_fixture(tmp_path, addon='yes'):
     (src/'install.sh').write_text(s); (src/'VERSION').write_text('0.7.0-beta.5\n'); (src/'REVISION').write_text('R1\n'); (src/'docker-compose.yml').write_text('mock')
     (scripts/'host-network-guard.py').write_text('print("guard fixture")')
     (scripts/'normalize-host-code.py').write_text('import sys; print("normalize host code fixture")')
+    (scripts/'require-release.sh').write_text((ROOT/'scripts/require-release.sh').read_text())
     (scripts/'install-credentials.sh').write_text((ROOT/'scripts/install-credentials.sh').read_text())
     (scripts/'install-wizard.sh').write_text('''collect_install_settings() {
 PANEL_DOMAIN=vpn.example.org; VPN_ENDPOINT=$PANEL_DOMAIN; VPN_PORT=51820; VPN_NETWORK=10.66.66.0/24; VPN_DNS=1.1.1.1; DEFAULT_LANG=es; PANEL_LOCAL_PORT=18080; PANEL_HTTPS_PORT=8443; PROXY=local; PANEL_ALLOWED_CIDRS='0.0.0.0/0 ::/0'; INSTALL_PIHOLE='''+addon+'''; PIHOLE_PRIVATE=no; PIHOLE_CONTROL=no;
@@ -77,7 +78,7 @@ fi'''
     for name,body in {'modprobe':':','ss':':','ip':':','curl':':','gpg':':','openssl':':','docker':'''echo "docker:$*" >> "$TRACE"
 case "$*" in *create-initial-admin-stdin*) IFS= read -r p; [[ $p == 'valid-test-password' ]] || exit 1; echo admin >> "$TRACE";; esac'''}.items():
         f=bin/name;f.write_text('#!/bin/bash\n'+body+'\n');f.chmod(0o755)
-    env={**os.environ,'PATH':str(bin)+':'+os.environ['PATH'],'TRACE':str(tmp_path/'trace'),'FAIL_CORE':str(tmp_path/'fail-core'),'FAIL_ADDON':str(tmp_path/'fail-addon')}
+    env={**os.environ,'PATH':str(bin)+':'+os.environ['PATH'],'TRACE':str(tmp_path/'trace'),'FAIL_CORE':str(tmp_path/'fail-core'),'FAIL_ADDON':str(tmp_path/'fail-addon'),'NWV_SOURCE_BUILD':'1'}
     def run(path, lines, resume=False):
         return subprocess.run(['bash',str(path/'install.sh')]+(['--resume'] if resume else []),env=env,input='\n'.join(lines)+'\n',text=True,capture_output=True,timeout=15)
     return src,dest,env,run

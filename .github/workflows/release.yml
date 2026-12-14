@@ -50,6 +50,7 @@ jobs:
             [[ $(git rev-parse "refs/tags/$tag^{commit}") == "$commit" ]]
             if gh release view "$tag" --json isDraft --jq .isDraft > /tmp/nwv-release-state; then
               [[ $(cat /tmp/nwv-release-state) == true ]] || { echo 'Release already public; refusing replacement'; exit 1; }
+              [[ $(gh release view "$tag" --json assets --jq '.assets | length') == 0 ]] || { echo 'Draft already contains assets; refusing replacement'; exit 1; }
             fi
           fi
           python -c 'import json,pathlib; m=json.load(open("upgrade-compatibility.json")); assert m["target"]==pathlib.Path("VERSION").read_text().strip()'
@@ -271,10 +272,20 @@ jobs:
           cp bootstrap.sh "$name.bootstrap.sh"
           cp security/beta-exceptions.json reports/
           zip -qr "$name.security-report.zip" reports
+      - uses: actions/upload-artifact@v6
+        with:
+          name: distribution-candidate
+          path: |
+            networld-vpn-*.zip
+            networld-vpn-*.zip.sha256
+            networld-vpn-*.bootstrap.sh
+            networld-vpn-*-SHA256.txt
+            release-images.json
+          if-no-files-found: error
       - name: Promote audited images to release tags
         if: needs.prepare.outputs.publish == 'true'
         run: bash scripts/release-promote.sh release-images.json "$RELEASE_TAG"
-      - name: Publish release automatically
+      - name: Stage unsigned draft for offline signing
         if: needs.prepare.outputs.publish == 'true'
         run: |
           set -euo pipefail
@@ -286,8 +297,11 @@ jobs:
           printf '\nNWV_UPGRADE_COMPATIBILITY: %s\n' "$(python3 -c 'import json; print(json.dumps(json.load(open("upgrade-compatibility.json")),separators=(",",":")))')" >> /tmp/nwv-release-notes.md
           if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft > /tmp/nwv-release-state; then
             [[ $(cat /tmp/nwv-release-state) == true ]] || { echo 'Release already public; refusing replacement'; exit 1; }
+              [[ $(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length') == 0 ]] || { echo 'Draft already contains assets; refusing replacement'; exit 1; }
           else
             gh release create "$RELEASE_TAG" --verify-tag --draft "${args[@]}" --title "NETWORLD VPN $RELEASE_TAG" --notes-file /tmp/nwv-release-notes.md
           fi
-          gh release upload "$RELEASE_TAG" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" "$name-SHA256.txt" --clobber
-          gh release edit "$RELEASE_TAG" --draft=false "${args[@]}"
+          [[ $(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft) == true ]]
+          [[ $(gh release view "$RELEASE_TAG" --json assets --jq '.assets | length') == 0 ]] || { echo 'Draft already contains assets; refusing replacement'; exit 1; }
+          gh release upload "$RELEASE_TAG" "$name.zip" "$name.zip.sha256" "$name.bootstrap.sh" "$name.security-report.zip" "$name-SHA256.txt"
+          echo 'Draft only: offline signing and independent verification required before publication.'

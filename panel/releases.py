@@ -41,7 +41,8 @@ def select_release(items,installed,channel):
         assets=r.get('assets')
         if not isinstance(assets,list): continue
         names={a.get('name') for a in assets if isinstance(a,dict) and isinstance(a.get('name'),str)}
-        if not {name,name+'.sha256'}<=names: continue
+        prefix=name.removesuffix('.zip')
+        if not {name,name+'.sha256',prefix+'.bootstrap.sh',prefix+'.security-report.zip',prefix+'.signed.sha256',prefix+'.signed.sha256.sig'}<=names: continue
         candidates.append((key,{'version':v,'beta':beta,'url':'https://github.com/'+REPO+'/releases/tag/'+tag,'compatible':compatibility(r.get('body'),v,installed),'notes':release_notes(r.get('body')),'stage':'stable' if key[3]==2 else ('rc' if key[3]==1 else 'beta')}))
     return max(candidates,key=lambda x:x[0])[1] if candidates else None
 

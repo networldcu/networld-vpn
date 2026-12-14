@@ -44,9 +44,9 @@ def test_tls_monitor_external_port(monkeypatch):
         assert not monitor.certificate('vpn.example.org')['ok']
         conn.assert_called_once_with(('vpn.example.org',9443),timeout=4)
 
-def test_release_finishes_without_manual_draft():
+def test_release_stops_at_draft_for_offline_signing():
     text=(ROOT/'.github/workflows/release.yml').read_text()
     assert 'gh release create "$RELEASE_TAG" --verify-tag --draft' in text
-    assert text.index('gh release upload')<text.index('gh release edit "$RELEASE_TAG" --draft=false')
+    assert 'gh release upload' in text and '--draft=false' not in text and '--clobber' not in text
     assert '--prerelease' in text and "if: needs.prepare.outputs.publish == 'true'" in text
-    assert text.index('Verify anonymous registry access before promotion')<text.index('Publish release automatically')
+    assert text.index('Verify anonymous registry access before promotion')<text.index('Stage unsigned draft for offline signing')
