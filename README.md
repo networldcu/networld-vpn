@@ -8,13 +8,15 @@ Panel libre y autohospedado para administrar WireGuard. Instálalo en tu propio 
 
 ## Instalación rápida
 
-**Versión de este código: 0.7.0-beta.14 · R1 (beta).** Ubuntu 24.04 LTS recomendado; el instalador también admite 26.04 LTS. Necesitas acceso administrativo, conexión a Internet, un dominio apuntando al servidor y el puerto UDP de WireGuard accesible. Si ya tienes NETWORLD VPN, consulta [Actualización](docs/ACTUALIZACION.md) en vez de reinstalar.
+**Versión de este código: 0.7.0-beta.15 · R1 (beta).** Ubuntu 24.04 LTS recomendado; el instalador también admite 26.04 LTS. Necesitas acceso administrativo, conexión a Internet, un dominio apuntando al servidor y el puerto UDP de WireGuard accesible. Si ya tienes NETWORLD VPN, consulta [Actualización](docs/ACTUALIZACION.md) en vez de reinstalar.
 
-[Verificación obligatoria y ejecución del bootstrap](docs/FIRMAS.md)
+```bash
+curl -q -fsSLo networld-vpn-install.sh --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.15/networld-vpn-0.7.0-beta.15.bootstrap.sh && bash networld-vpn-install.sh 0.7.0-beta.15 install
+```
 
-Confirma `PROCEED` y completa el asistente. Si Docker no está instalado, responde `s` para instalarlo automáticamente junto con Compose, Buildx y las dependencias; `n` cancela. Si ya existe, se conserva. En un Ubuntu sin `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl`. Autentica el bootstrap antes de ejecutarlo según la guía de firmas. El instalador verifica el ZIP y descarga las imágenes oficiales por digest. No se requiere cuenta de GitHub ni token. Al finalizar, abre la URL HTTPS que muestra la consola.
+Completa el asistente y confirma `INSTALL`. Si Docker no está instalado, responde `s` para instalarlo automáticamente junto con Compose, Buildx y las dependencias; `n` cancela. Si ya existe, se conserva. En un Ubuntu sin `curl`, instálalo primero con `sudo apt-get update && sudo apt-get install -y curl` (omite sudo si ya eres root). El bootstrap instala las dependencias de verificación que falten, valida automáticamente la firma GPG y los hashes y descarga las imágenes oficiales por digest. La instalación rápida confía inicialmente en GitHub por HTTPS. [Autenticación independiente previa (opcional)](docs/FIRMAS.md). No se requiere cuenta de GitHub ni token. Al finalizar, abre la URL HTTPS que muestra la consola.
 
-[Guía paso a paso](docs/INSTALACION.md) · [English installation](docs/ENGLISH.md) · [Descargas oficiales](https://github.com/networldcu/networld-vpn/releases/tag/v0.7.0-beta.14)
+[Guía paso a paso](docs/INSTALACION.md) · [English installation](docs/ENGLISH.md) · [Descargas oficiales](https://github.com/networldcu/networld-vpn/releases/tag/v0.7.0-beta.15)
 
 ## Funciones
 

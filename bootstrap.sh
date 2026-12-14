@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Authenticate this script independently BEFORE executing it, including as root.
+# Standard mode trusts this bootstrap from the official GitHub release.
+# For independent pre-execution authentication, see docs/FIRMAS.md.
 set -Eeuo pipefail
 umask 077
 export LC_ALL=C
 readonly SIGNER=0A5F53C6F5BF8F6445E862658404EE9360B5EBAA
-readonly KEY_URL=https://networldcu.com/security/networld-release.gpg
 valid_version() { [[ ${#1} -le 50 && $1 =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(beta|rc)\.[1-9][0-9]*)?$ ]]; }
-fetch() { curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 15 --max-time 300 "$1" -o "$2"; }
+fetch() { curl -q --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --connect-timeout 15 --max-time 300 "$1" -o "$2"; }
 verify_bundle() {
   local bundle=$1 home=$2 name=networld-vpn-$VERSION key manifest signature status fingerprints secret f
   key="$bundle/networld-release.gpg"; manifest="$bundle/$name.signed.sha256"; signature="$manifest.sig"
@@ -76,6 +76,14 @@ with zipfile.ZipFile(archive) as z:
         if actual!=files.keys(): sys.exit('Incomplete extracted tree')
 PY
 }
+# Internal verifier entry (no install privileges or host changes).
+if [[ ${1:-} == --verify-bundle ]]; then
+  [[ $# == 4 ]] || exit 1
+  VERSION=$2; valid_version "$VERSION" || exit 1
+  [[ $3 = /* && $4 = /* ]] || exit 1
+  verify_bundle "$3" "$4"
+  exit 0
+fi
 # Offline verification is also called by install.sh and upgrade.sh before host changes.
 if [[ ${1:-} == --verify-tree ]]; then
   [[ $# == 4 ]] || exit 1
@@ -86,9 +94,35 @@ if [[ ${1:-} == --verify-tree ]]; then
   archive_tree "$3/networld-vpn-$VERSION.zip" compare "$4"
   exit 0
 fi
+# Standard invocation is usable from root or a sudo-enabled administrator.
+if [[ ${1:-} == --help || ${1:-} == -h ]]; then
+  echo 'Usage: bash bootstrap.sh [--verbose] VERSION [install|upgrade] [ABSOLUTE_VERIFIED_BUNDLE]'
+  exit 0
+fi
+if (( EUID != 0 )); then
+  command -v sudo >/dev/null || { echo 'Ejecuta como root / Run as root (sudo unavailable).' >&2; exit 1; }
+  exec sudo -- bash "${BASH_SOURCE[0]}" "$@"
+fi
+VERBOSE=0
+if [[ ${1:-} == --verbose ]]; then VERBOSE=1; shift; fi
 VERSION=${1:-}; ACTION=${2:-install}
-[[ $EUID == 0 && $# -le 3 && ( $ACTION == install || $ACTION == upgrade ) ]] && valid_version "$VERSION" || { echo 'Usage (root): bash bootstrap.sh VERSION [install|upgrade] [ABSOLUTE_VERIFIED_BUNDLE]'; exit 1; }
-for cmd in curl python3 sha256sum gpg; do command -v "$cmd" >/dev/null || { echo "Missing $cmd. Install curl python3 coreutils gnupg first."; exit 1; }; done
+[[ $# -le 3 && ( $ACTION == install || $ACTION == upgrade ) ]] && valid_version "$VERSION" || { echo 'Usage: bash bootstrap.sh [--verbose] VERSION [install|upgrade] [ABSOLUTE_VERIFIED_BUNDLE]'; exit 1; }
+if [[ $# == 3 && $3 != /* ]]; then echo 'Bundle path must be absolute' >&2; exit 1; fi
+# Install only missing verification prerequisites, not Docker or project services.
+missing=()
+for pair in curl:curl python3:python3 sha256sum:coreutils gpg:gnupg; do
+  command -v "${pair%%:*}" >/dev/null || missing+=("${pair#*:}")
+done
+if ((${#missing[@]})); then
+  . /etc/os-release
+  [[ ${ID:-} == ubuntu && ( ${VERSION_ID:-} == 24.04 || ${VERSION_ID:-} == 26.04 ) ]] || { echo 'Ubuntu 24.04 / 26.04 LTS required' >&2; exit 1; }
+  echo "Preparando dependencias de verificacion / Preparing verification dependencies: ${missing[*]}"
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install --no-remove -y ca-certificates "${missing[@]}"
+  hash -r
+fi
+for cmd in curl python3 sha256sum gpg; do command -v "$cmd" >/dev/null || { echo "Missing $cmd after dependency installation" >&2; exit 1; }; done
+readonly KEY_URL="https://raw.githubusercontent.com/networldcu/networld-vpn/v$VERSION/security/networld-release.gpg"
 NAME=networld-vpn-$VERSION
 BASE=https://github.com/networldcu/networld-vpn/releases/download/v$VERSION
 TMP=$(mktemp -d); trap 'rm -rf -- "$TMP"' EXIT
@@ -101,15 +135,27 @@ if [[ $# == 3 ]]; then
     cp -- "$3/$f" "$BUNDLE/$f"
   done
 else
+  echo "NETWORLD VPN $VERSION — descargando distribucion firmada / downloading signed distribution"
   fetch "$KEY_URL" "$BUNDLE/networld-release.gpg"
   for f in "$NAME.signed.sha256" "$NAME.signed.sha256.sig" "$NAME.zip" "$NAME.zip.sha256" "$NAME.bootstrap.sh" "$NAME.security-report.zip"; do fetch "$BASE/$f" "$BUNDLE/$f"; done
 fi
-verify_bundle "$BUNDLE" "$TMP/gpg"
-# This is a consistency check, not a substitute for authenticating this script before execution.
+echo "Verificando firma e integridad / Verifying signature and integrity..."
+# Run as an independent Bash process: failures cannot disable errexit inside verify_bundle.
+if ! bash "${BASH_SOURCE[0]}" --verify-bundle "$VERSION" "$BUNDLE" "$TMP/gpg" > "$TMP/verification.log" 2>&1; then
+  cat "$TMP/verification.log" >&2
+  echo 'Firma o integridad no valida; instalacion cancelada / Verification failed; installation cancelled.' >&2
+  exit 1
+fi
+if (( VERBOSE )); then cat "$TMP/verification.log"; fi
+# Consistency check; standard mode trusts the initial GitHub download, not this comparison.
 cmp -- "${BASH_SOURCE[0]}" "$BUNDLE/$NAME.bootstrap.sh"
 archive_tree "$BUNDLE/$NAME.zip" extract "$TMP/extracted"
 cd "$TMP/extracted/$NAME"
 echo "Authenticated release $VERSION. Action: $ACTION."
-read -rp 'Escribe / Type PROCEED: ' response
-[[ $response == PROCEED ]] || exit 1
+# Standard mode goes directly to the existing INSTALL or UPGRADE confirmation.
+# Independently authenticated offline mode retains its explicit PROCEED prompt.
+if [[ $# == 3 ]]; then
+  read -rp 'Escribe / Type PROCEED: ' response
+  [[ $response == PROCEED ]] || exit 1
+fi
 NWV_RELEASE_BUNDLE="$BUNDLE" NWV_RELEASE_REQUIRED=1 NWV_SOURCE_BUILD=0 bash "$ACTION.sh"

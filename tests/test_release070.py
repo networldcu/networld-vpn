@@ -26,7 +26,7 @@ def test_copy_and_notes_are_escaped(client):
         res=client.post('/updates',data={'csrf':t,'channel':'beta'})
         assert res.status_code==200 and 'Verificar e instalar desde consola' in res.text and 'sudo bash' not in res.text
         assert '&lt;script&gt;alert(1)&lt;/script&gt;' in res.text and '<script>alert(1)</script>' not in res.text
-        assert '/blob/v'+V+'/docs/FIRMAS.md' in res.text
+        assert '/blob/v'+V+'/docs/ACTUALIZACION.md' in res.text
 
 def test_rc_never_inherits_beta_exceptions():
     from test_security067_r2 import run
