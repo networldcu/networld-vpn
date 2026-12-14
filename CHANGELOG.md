@@ -1,4 +1,12 @@
-# 0.7.0-beta.14 · R1 (candidato)
+# 0.7.0-beta.15 · R1 (candidato)
+
+- Instalación y actualización desde GitHub mediante un comando, con verificación automática obligatoria de firmas y hashes.
+- Clave pública disponible en el tag oficial; huella fijada sin cambios.
+- Preparación automática de las dependencias de verificación que falten; el asistente conserva sus confirmaciones de instalación y Docker.
+- Verificación independiente previa opcional, documentación de publicación separada.
+- Sin ampliación de las excepciones de seguridad previamente autorizadas.
+
+# 0.7.0-beta.14 · R1
 
 - Firma OpenPGP obligatoria y huella fijada para los kits oficiales.
 - Comprobación de todos los assets y del árbol extraído antes de instalación/actualización.

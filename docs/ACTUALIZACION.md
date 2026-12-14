@@ -1,14 +1,18 @@
 # Actualización y rollback
 
-Consulta la versión de destino y su compatibilidad en [Releases](https://github.com/networldcu/networld-vpn/releases) y `upgrade-compatibility.json` del ZIP oficial. No uses `install.sh` para actualizar. La versión 0.7.0-beta.14 admite los orígenes declarados en el [manifiesto de compatibilidad](../upgrade-compatibility.json); no todos los saltos han sido probados en cada plataforma.
+Consulta la versión de destino y su compatibilidad en [Releases](https://github.com/networldcu/networld-vpn/releases) y `upgrade-compatibility.json` del ZIP oficial. No uses `install.sh` para actualizar. La versión 0.7.0-beta.15 admite los orígenes declarados en el [manifiesto de compatibilidad](../upgrade-compatibility.json); no todos los saltos han sido probados en cada plataforma.
 
-## Actualizar a 0.7.0-beta.14
+## Actualizar a 0.7.0-beta.15
 
 Desde SSH directo, verifica snapshot y respaldo cifrado. Conserva el kit anterior, los certificados y configuración. Desactiva temporalmente el control Pi-hole si está habilitado (`bash /opt/networld-vpn/scripts/pihole.sh control-disable`) y pausa solo los temporizadores NETWORLD que utilizas. Conserva sus ajustes. Si habías habilitado DNS-01 manual en una versión compatible, termina cualquier solicitud y desactiva su control con `bash /opt/networld-vpn/scripts/certificates.sh disable`.
 
-[Verificación obligatoria y ejecución del bootstrap](FIRMAS.md)
+```bash
+curl -q -fsSLo networld-vpn-install.sh --proto '=https' --proto-redir '=https' https://github.com/networldcu/networld-vpn/releases/download/v0.7.0-beta.15/networld-vpn-0.7.0-beta.15.bootstrap.sh && bash networld-vpn-install.sh 0.7.0-beta.15 upgrade
+```
 
-Confirma `PROCEED` y `UPGRADE` cuando se soliciten. Hay una interrupción temporal. Guarda la ruta de respaldo que imprime el actualizador. Si falla, no repitas a ciegas ni borres volúmenes.
+El bootstrap verifica automáticamente la firma y los hashes. Confía inicialmente en GitHub por HTTPS; [verificación independiente previa opcional](FIRMAS.md). Si falta `curl`, instálalo mediante APT.
+
+Confirma `UPGRADE` cuando se solicite. Hay una interrupción temporal. Guarda la ruta de respaldo que imprime el actualizador. Si falla, no repitas a ciegas ni borres volúmenes.
 
 ## Actualizar desde beta.8 R1/R2
 

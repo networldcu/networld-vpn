@@ -88,3 +88,32 @@ def test_bootstrap_offline_bundle_stops_before_action(bundle):
     assert r.returncode==1 and 'Authenticated release' in r.stdout,r.stdout+r.stderr
     r=run('bash',str(s),V,'install',str(b),input='PROCEED\n')
     assert r.returncode==99,r.stdout+r.stderr # fixture action, no host changes
+
+    # Simulate standard HTTPS downloads without network, Docker or APT.
+    fake=tree.parent/'bin'; fake.mkdir()
+    curl=fake/'curl'; curl.write_text("""#!/bin/bash
+set -eu
+url=; out=
+while (($#)); do
+  case $1 in
+    https://*) url=$1;;
+    -o) shift; out=$1;;
+  esac
+  shift
+done
+case "$url" in
+  https://raw.githubusercontent.com/networldcu/networld-vpn/v*/security/networld-release.gpg|https://github.com/networldcu/networld-vpn/releases/download/v*/*) ;;
+  *) exit 44;;
+esac
+cp -- "$FIXTURE_BUNDLE/${url##*/}" "$out"
+"""); curl.chmod(0o700)
+    env={**os.environ,'PATH':str(fake)+':'+os.environ['PATH'],'FIXTURE_BUNDLE':str(b)}
+    for action in ('install','upgrade'):
+        r=run('bash',str(s),V,action,input='',env=env)
+        assert r.returncode==99,r.stdout+r.stderr
+        assert 'Authenticated release' in r.stdout and 'PROCEED' not in r.stdout
+    r=run('bash',str(s),'--verbose',V,'install',input='',env=env)
+    assert r.returncode==99 and '.zip: OK' in r.stdout,r.stdout+r.stderr
+    (b/(N+'.zip')).write_bytes(b'corrupted')
+    r=run('bash',str(s),V,'install',input='',env=env)
+    assert r.returncode!=0 and r.returncode!=99 and 'Authenticated release' not in r.stdout
